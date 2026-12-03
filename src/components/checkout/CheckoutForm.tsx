@@ -7,8 +7,10 @@ import { checkoutSummaryAction, placeOrderAction, type CheckoutSummary } from "@
 import { Field, Notice, inputClass } from "@/components/auth/FormParts";
 import { PaymentMethods } from "@/components/checkout/PaymentMethods";
 import { useCart } from "@/components/cart/CartProvider";
+import { rememberPlacedOrder } from "@/components/checkout/placed-order";
 import { accountConfig } from "@/config/commerce";
 import type { FieldErrors } from "@/lib/account/validation";
+import { lineKey } from "@/lib/cart/items";
 import { formatPrice } from "@/lib/format";
 
 const ATTEMPT_STORAGE = "dourya.checkout.attempt";
@@ -119,6 +121,7 @@ export function CheckoutForm({ defaultEmail }: { defaultEmail: string }) {
     try {
       const result = await placeOrderAction({ attemptKey, items, email, address, rateId, acceptTerms, expectedTotalCents: totalCents });
       if (result.ok) {
+        rememberPlacedOrder(result.orderId, items.map(lineKey));
         window.location.assign(result.url);
         return; // keep the button disabled while the browser leaves
       }

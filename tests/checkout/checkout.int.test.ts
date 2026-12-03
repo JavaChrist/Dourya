@@ -21,7 +21,7 @@ describe("placeOrder", () => {
   it("creates the order, holds the stock and sends the customer to Stripe", async () => {
     const stripe = fakeStripe();
     const res = await placeOrder(order(), deps(stripe));
-    expect(res).toEqual({ kind: "redirect", url: "https://checkout.stripe.com/c/pay/cs_test_fake1" });
+    expect(res).toMatchObject({ kind: "redirect", url: "https://checkout.stripe.com/c/pay/cs_test_fake1" });
     const id = await onlyOrderId();
     expect(await getOrder(id)).toMatchObject({ paymentStatus: "awaiting_payment", paymentRef: "cs_test_fake1", totalCents: 1200, shippingCents: 200 });
     expect(await stock()).toMatchObject({ stock: 1, reserved: 1 });
@@ -95,7 +95,7 @@ describe("placeOrder", () => {
     const later = new Date(T0.getTime() + 6 * 60_000);
     stripe.setNow(later);
     const res = await placeOrder(order(), deps(stripe, { now: later }));
-    expect(res).toEqual({ kind: "redirect", url: "https://checkout.stripe.com/c/pay/cs_test_fake1" });
+    expect(res).toMatchObject({ kind: "redirect", url: "https://checkout.stripe.com/c/pay/cs_test_fake1" });
     expect(stripe.created).toHaveLength(1);
     expect(await onlyOrderId()).toBe(id);
     expect(await getOrder(id)).toMatchObject({ paymentStatus: "awaiting_payment", paymentRef: "cs_test_fake1" });
@@ -113,7 +113,7 @@ describe("placeOrder", () => {
     const later = new Date(T0.getTime() + 6 * 60_000);
     stripe.setNow(later);
     const [a, b] = await Promise.all([placeOrder(order(), deps(stripe, { now: later })), placeOrder(order(), deps(stripe, { now: later }))]);
-    expect(a).toEqual({ kind: "redirect", url: "https://checkout.stripe.com/c/pay/cs_test_fake1" });
+    expect(a).toMatchObject({ kind: "redirect", url: "https://checkout.stripe.com/c/pay/cs_test_fake1" });
     expect(b).toEqual(a);
     expect(stripe.created).toHaveLength(1);
     expect(stripe.sessions.size).toBe(1);
@@ -134,7 +134,7 @@ describe("placeOrder", () => {
     const later = new Date(T0.getTime() + 6 * 60_000);
     stripe.setNow(later);
     const res = await placeOrder(order(), deps(stripe, { now: later }));
-    expect(res).toEqual({ kind: "redirect", url: `${ORIGIN}/commande/retour?commande=${id}` });
+    expect(res).toEqual({ kind: "redirect", orderId: id, url: `${ORIGIN}/commande/retour?commande=${id}` });
     expect(stripe.created).toHaveLength(1);
     expect(stripe.sessions.size).toBe(1);
     expect(await onlyOrderId()).toBe(id);

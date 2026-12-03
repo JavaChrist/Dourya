@@ -78,7 +78,7 @@ const ERROR_MESSAGES: Record<PlaceOrderErrorCode | "rate_limited", string> = {
 };
 
 export type PlaceOrderActionResult =
-  | { ok: true; url: string }
+  | { ok: true; url: string; orderId: string }
   | { ok: false; message: string; fieldErrors?: FieldErrors; resetAttempt?: boolean; refresh?: boolean };
 
 export async function placeOrderAction(input: {
@@ -109,7 +109,7 @@ export async function placeOrderAction(input: {
   if (result.kind === "redirect") {
     // Only Stripe's hosted page or our own return page.
     const safe = result.url.startsWith(`${origin}/commande/retour?`) || isStripeCheckoutUrl(result.url);
-    return safe ? { ok: true, url: result.url } : { ok: false, message: ERROR_MESSAGES.payment_error };
+    return safe ? { ok: true, url: result.url, orderId: result.orderId } : { ok: false, message: ERROR_MESSAGES.payment_error };
   }
   return {
     ok: false,
