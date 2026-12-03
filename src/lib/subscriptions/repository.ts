@@ -149,8 +149,18 @@ export async function getUserSubscription(uid: string): Promise<StoredSubscripti
   return list[0] ?? null;
 }
 
-export async function listUserDeliveries(uid: string): Promise<Delivery[]> {
-  const snap = await deliveries().where("uid", "==", uid).limit(100).get();
+/** Every Mail Club subscription of the customer (GDPR export), most recent first. */
+/** A customer's subscriptions, newest first. `max: null` reads them all (GDPR export). */
+export async function listUserSubscriptions(uid: string, max: number | null = 20): Promise<StoredSubscription[]> {
+  const query = subscriptions().where("uid", "==", uid);
+  const snap = await (max === null ? query : query.limit(max)).get();
+  return snap.docs.map((d) => toSubscription(d.id, d.data())).sort((a, b) => (b.createdAt ?? "").localeCompare(a.createdAt ?? ""));
+}
+
+/** A customer's packs, newest first. `max: null` reads them all (GDPR export). */
+export async function listUserDeliveries(uid: string, max: number | null = 100): Promise<Delivery[]> {
+  const query = deliveries().where("uid", "==", uid);
+  const snap = await (max === null ? query : query.limit(max)).get();
   return snap.docs.map((d) => toDelivery(d.id, d.data())).sort((a, b) => (b.paidAt ?? "").localeCompare(a.paidAt ?? ""));
 }
 

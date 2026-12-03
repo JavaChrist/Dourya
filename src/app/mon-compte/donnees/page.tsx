@@ -17,7 +17,7 @@ async function DataContent() {
   return (
     <div className="space-y-6">
       <Card title="Exporter mes données">
-        <p className="mb-4 text-ink">Téléchargez une copie des informations liées à votre compte : profil, préférences, adresses et commandes.</p>
+        <p className="mb-4 text-ink">Téléchargez une copie des informations liées à votre compte : profil, préférences, adresses, commandes et abonnement Mail Club.</p>
         <ExportLink />
       </Card>
       <Card title="Supprimer mon compte">

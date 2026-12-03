@@ -173,7 +173,8 @@ export function createSubscriptionClient(call: StripeCall): SubscriptionClient {
         id: sessionId,
         uid: isUid(b.client_reference_id) ? b.client_reference_id : null,
         subscriptionId: isSubscriptionId(sub) ? sub : null,
-        complete: b.status === "complete",
+        // Paid, or nothing to pay (100 % coupon, free trial). Still unpaid: the webhook saves it later.
+        complete: b.status === "complete" && (b.payment_status === "paid" || b.payment_status === "no_payment_required"),
       };
     },
     async getSubscription(id) {

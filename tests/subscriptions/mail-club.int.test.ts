@@ -102,6 +102,35 @@ describe("Mail Club webhook", () => {
     expect(await listDeliveries("to_send")).toHaveLength(0);
   });
 
+  it("100 % coupon (nothing to pay): the subscription is validated and one pack is recorded, once", async () => {
+    const b = fakeBilling();
+    b.subs.set("sub_a", sub());
+    b.invoices.set("in_free", inv({ id: "in_free", amountPaidCents: 0 }));
+    b.sessions.set("cs_test_free", { uid: "user_a", subscriptionId: "sub_a", complete: true });
+
+    // Return page then webhooks, each one possibly resent by Stripe.
+    await confirmMailClubReturn("user_a", "cs_test_free", b.access, T0);
+    for (let i = 0; i < 2; i++) {
+      expect(await handleSubscriptionEvent(subEvent("customer.subscription.created", "sub_a"), b.client, T0)).toBe(200);
+      expect(await handleSubscriptionEvent(invEvent("invoice.paid", "in_free"), b.client, T0)).toBe(200);
+    }
+    expect(await getUserSubscription("user_a")).toMatchObject({ id: "sub_a", status: "active" });
+    const packs = await listUserDeliveries("user_a");
+    expect(packs).toHaveLength(1);
+    expect(packs[0]).toMatchObject({ id: "in_free", amountCents: 0, status: "to_send" });
+  });
+
+  it("a return page for another customer's free session validates nothing", async () => {
+    const b = fakeBilling();
+    b.subs.set("sub_a", sub());
+    b.sessions.set("cs_test_free", { uid: "user_a", subscriptionId: "sub_a", complete: true });
+    b.sessions.set("cs_test_wait", { uid: "user_b", subscriptionId: "sub_a", complete: false });
+    await confirmMailClubReturn("user_b", "cs_test_free", b.access, T0);
+    await confirmMailClubReturn("user_b", "cs_test_wait", b.access, T0);
+    expect(await getUserSubscription("user_a")).toBeNull();
+    expect(await getUserSubscription("user_b")).toBeNull();
+  });
+
   it("records no pack for a failed invoice and ignores foreign subscriptions", async () => {
     const b = fakeBilling();
     b.subs.set("sub_a", sub({ status: "past_due" }));
