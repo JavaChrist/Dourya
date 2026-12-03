@@ -1,3 +1,5 @@
+import { isValidFlatRate } from "@/config/shipping";
+import { formatPrice } from "@/lib/format";
 import type { StripeKeyIssue, StripeMode } from "@/lib/payments/stripe-client";
 import type { ShippingSettings } from "@/lib/shipping/types";
 import type { Product } from "@/lib/types";
@@ -20,7 +22,7 @@ export type ReadinessInput = {
   checkoutEnabled: boolean;
   mailClubLiveEnabled: boolean;
   taxConfirmed: boolean;
-  shipping: Pick<ShippingSettings, "zones" | "rates">;
+  shipping: ShippingSettings;
   /** Products currently listed for sale (published, visible category). */
   listed: Product[];
   /** undefined = "(default)". */
@@ -54,8 +56,7 @@ const sellable = (p: Product) =>
 
 export function readinessChecks(input: ReadinessInput): ReadinessCheck[] {
   const enabledZones = input.shipping.zones.filter((z) => z.enabled);
-  const zonesWithRate = enabledZones.filter((z) => input.shipping.rates.some((r) => r.enabled && r.zone === z.code));
-  const zonesWithoutRate = enabledZones.filter((z) => !zonesWithRate.includes(z));
+  const flatRateOk = isValidFlatRate(input.shipping.flatRateCents);
   const real = input.listed.filter(sellable);
   const demo = input.listed.filter((p) => p.isDemo);
   const emailOk = input.email.mode === "resend" && input.email.missing.length === 0;
@@ -110,11 +111,11 @@ export function readinessChecks(input: ReadinessInput): ReadinessCheck[] {
     },
     {
       id: "shipping",
-      label: "Zones et tarifs d'expédition",
-      ok: zonesWithRate.length > 0 && zonesWithoutRate.length === 0,
+      label: "Frais de port et zone de livraison",
+      ok: flatRateOk && enabledZones.length > 0,
       detail: [
-        zonesWithRate.length > 0 ? `Avec tarif : ${zonesWithRate.map((z) => z.code).join(", ")}.` : "Aucune zone ouverte avec un tarif actif.",
-        ...(zonesWithoutRate.length > 0 ? [`Ouvertes sans tarif : ${zonesWithoutRate.map((z) => z.code).join(", ")}.`] : []),
+        flatRateOk ? `Forfait : ${formatPrice(input.shipping.flatRateCents)} par commande.` : "Forfait invalide.",
+        enabledZones.length > 0 ? `Livraison : ${enabledZones.map((z) => z.code).join(", ")}.` : "Aucune zone de livraison ouverte.",
       ].join(" "),
       required: true,
     },

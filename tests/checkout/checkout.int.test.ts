@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { adminDb } from "@/lib/firebase/admin-db";
 import { placeOrder, refreshOrderState } from "@/lib/checkout/service";
-import { getOrder, listOrderEvents } from "@/lib/orders/repository";
+import { getOrder, getShippingSettings, listOrderEvents, saveShippingSettings } from "@/lib/orders/repository";
 import { StripeError } from "@/lib/payments/stripe-client";
 import { completed, deps, event, fakeStripe, nowSec, onlyOrderId, order, ORIGIN, product, settings, stock, T0, webhook } from "./fixtures";
 
@@ -55,6 +55,18 @@ describe("placeOrder", () => {
   it("a total that differs from the one shown is refused", async () => {
     expect(await placeOrder(order({ expectedTotalCents: 1000 }), deps(fakeStripe()))).toMatchObject({ kind: "error", code: "total_changed" });
     expect((await adminDb().collection("orders").get()).size).toBe(0);
+  });
+
+  it("flat rate changed by the admin: applied to the next order, a stale total is refused", async () => {
+    await saveShippingSettings(490, "admin-test");
+    const current = await getShippingSettings();
+    // Total shown before the change (10,00 € + 2,00 €): refused, nothing created.
+    expect(await placeOrder(order({ expectedTotalCents: 1200 }), deps(fakeStripe(), { settings: current }))).toMatchObject({ code: "total_changed" });
+    expect((await adminDb().collection("orders").get()).size).toBe(0);
+    const stripe = fakeStripe();
+    expect(await placeOrder(order({ expectedTotalCents: 1490 }), deps(stripe, { settings: current }))).toMatchObject({ kind: "redirect" });
+    expect(await getOrder(await onlyOrderId())).toMatchObject({ shippingCents: 490, totalCents: 1490, shipping: { rateId: "flat", priceCents: 490 } });
+    expect(stripe.created[0]).toMatchObject({ shipping: { amountCents: 490 } });
   });
 
   it("unavailable shipping and missing terms block the order", async () => {

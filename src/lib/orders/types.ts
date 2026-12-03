@@ -53,8 +53,9 @@ export type ShippingChoice = {
   rateId: string;
   label: string;
   zone: string;
-  envelope: EnvelopeType;
-  service: ShippingService;
+  /** Orders placed before the flat rate only (grid of rates by envelope and service). */
+  envelope?: EnvelopeType;
+  service?: ShippingService;
   priceCents: number;
 };
 

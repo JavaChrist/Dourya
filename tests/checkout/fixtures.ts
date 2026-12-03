@@ -31,12 +31,10 @@ export const product = (over: Partial<Product> = {}): Product => ({
   ...over,
 });
 
-export const settings = (rates = true): ShippingSettings => ({
-  zones: [{ code: "FR", name: "France", enabled: true }],
-  rates: rates
-    ? [{ id: "test-rate", enabled: true, zone: "FR", envelope: "standard", service: "letter", label: "Tarif test", priceCents: 200, packagingWeightGrams: 10, maxWeightGrams: 100, maxThicknessMm: 20, maxLengthMm: 300, maxWidthMm: 250, freeShippingEligible: false }]
-    : [],
-  freeShippingThresholdCents: null,
+/** Test flat rate (2 €), so totals differ from the real default. open = false closes France: no shipping. */
+export const settings = (open = true, flatRateCents = 200): ShippingSettings => ({
+  zones: [{ code: "FR", name: "France", enabled: open }],
+  flatRateCents,
 });
 
 /** In-memory Stripe: one Checkout Session per idempotency key, states changed by the test. */
@@ -117,7 +115,7 @@ export const order = (over: Partial<PlaceOrderInput> = {}): PlaceOrderInput => (
   items: [{ productId: "p1", variantId: "v1", quantity: 1 }],
   email: "client@example.test",
   address: { fullName: "Client Test", line1: "1 rue Test", postalCode: "75000", city: "Paris", country: "FR" },
-  rateId: "test-rate",
+  rateId: "flat",
   acceptTerms: true,
   expectedTotalCents: 1200,
   ...over,

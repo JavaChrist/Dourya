@@ -38,8 +38,6 @@ const GATE_MESSAGES: Record<GateReason, string> = {
 const SHIPPING_MESSAGES: Record<string, string> = {
   zone_unknown: "La livraison n'est pas proposée vers ce pays.",
   zone_disabled: "La livraison n'est pas encore ouverte vers ce pays.",
-  missing_parcel_data: "La livraison ne peut pas encore être calculée pour un article de votre panier.",
-  no_matching_rate: "Aucun mode de livraison ne convient à ce panier pour le moment.",
   empty_cart: "Votre panier est vide.",
 };
 

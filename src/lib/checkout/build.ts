@@ -89,7 +89,7 @@ export function buildCheckout(input: {
       stockMode: variant.stockMode,
       ...(line.personalisation ? { personalisation: line.personalisation } : {}),
     });
-    parcel.push({ quantity: line.quantity, weightGrams: variant.weightGrams, packedDimensionsMm: variant.packedDimensionsMm });
+    parcel.push({ quantity: line.quantity });
     if (variant.stockMode === "stocked") addHold(`${product.id}__${variant.id}`, line.quantity, Math.max(0, variant.stock ?? 0));
     const quota = product.personalisation?.quota;
     if (line.personalisation && typeof quota === "number") {
@@ -98,10 +98,10 @@ export function buildCheckout(input: {
   }
 
   const subtotalCents = lines.reduce((sum, l) => sum + l.lineTotalCents, 0);
-  const quote = quoteShipping({ country: input.country, subtotalCents, items: parcel }, input.settings);
+  const quote = quoteShipping({ country: input.country, items: parcel }, input.settings);
   const option = quote.available ? quote.options.find((o) => o.rateId === input.rateId) : undefined;
   const shipping: ShippingChoice | null = option
-    ? { rateId: option.rateId, label: option.label, zone: input.country, envelope: option.envelope, service: option.service, priceCents: option.priceCents }
+    ? { rateId: option.rateId, label: option.label, zone: input.country, priceCents: option.priceCents }
     : null;
   const shippingCents = shipping?.priceCents ?? 0;
 

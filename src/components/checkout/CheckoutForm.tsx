@@ -186,9 +186,9 @@ export function CheckoutForm({ defaultEmail }: { defaultEmail: string }) {
                   <Truck aria-hidden className="size-4 shrink-0 text-pink-strong" />
                   <span className="flex-1">
                     <span className="block font-semibold text-ink">{o.label}</span>
-                    <span className="block text-sm text-ink-muted">{o.service === "tracked" ? "Avec numéro de suivi" : "Sans suivi"}{o.carrier ? ` · ${o.carrier}` : ""}</span>
+                    <span className="block text-sm text-ink-muted">Forfait par commande, France métropolitaine et Corse</span>
                   </span>
-                  <span className="font-bold">{o.free ? "Offerte" : formatPrice(o.priceCents)}</span>
+                  <span className="font-bold">{formatPrice(o.priceCents)}</span>
                 </label>
               ))}
               {errors.rateId && <p className="text-sm font-bold text-pink-strong">{errors.rateId}</p>}
@@ -219,7 +219,7 @@ export function CheckoutForm({ defaultEmail }: { defaultEmail: string }) {
           </div>
           <div className="flex justify-between gap-4">
             <dt>Livraison</dt>
-            <dd className="font-bold">{option ? (option.free ? "Offerte" : formatPrice(option.priceCents)) : "—"}</dd>
+            <dd className="font-bold">{option ? formatPrice(option.priceCents) : "—"}</dd>
           </div>
           <div className="flex justify-between gap-4 border-t border-secondary/40 pt-2 text-lg">
             <dt className="font-display font-semibold">Total</dt>

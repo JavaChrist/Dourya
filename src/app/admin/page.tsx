@@ -75,7 +75,7 @@ async function AdminContent() {
         </Card>
 
         <Card title="Expédition">
-          <p className="text-ink-muted">Zones de livraison, tarifs par enveloppe et par service (poids et dimensions maximum), seuil de livraison offerte.</p>
+          <p className="text-ink-muted">Frais de port forfaitaires par commande.</p>
           <Link href="/admin/expedition" className={`${secondaryButton} mt-4`}>
             Régler l&apos;expédition
           </Link>

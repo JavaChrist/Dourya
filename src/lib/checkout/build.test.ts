@@ -24,8 +24,7 @@ const product = (over: Partial<Product> = {}): Product => ({
 
 const settings: ShippingSettings = {
   zones: [{ code: "FR", name: "France", enabled: true }],
-  rates: [{ id: "test-rate", enabled: true, zone: "FR", envelope: "standard", service: "letter", label: "Tarif test", priceCents: 200, packagingWeightGrams: 10, maxWeightGrams: 100, maxThicknessMm: 20, maxLengthMm: 300, maxWidthMm: 250, freeShippingEligible: false }],
-  freeShippingThresholdCents: null,
+  flatRateCents: 200,
 };
 
 describe("checkoutGate", () => {
@@ -53,12 +52,12 @@ describe("buildCheckout", () => {
   const items = [{ productId: "p1", variantId: "v1", quantity: 2 }];
 
   it("builds lines, holds and the total from the server catalogue", () => {
-    const d = buildCheckout({ items, products: [product()], settings, country: "FR", rateId: "test-rate" });
+    const d = buildCheckout({ items, products: [product()], settings, country: "FR", rateId: "flat" });
     expect(d.lines).toHaveLength(1);
     expect(d.lines[0]).toMatchObject({ sku: "TEST-1", unitPriceCents: 1000, quantity: 2, lineTotalCents: 2000 });
     expect(d.holds).toEqual([{ key: "p1__v1", quantity: 2, initialStock: 3 }]);
     expect(d).toMatchObject({ subtotalCents: 2000, shippingCents: 200, totalCents: 2200, cartChanged: false });
-    expect(d.shipping).toMatchObject({ rateId: "test-rate", zone: "FR" });
+    expect(d.shipping).toMatchObject({ rateId: "flat", zone: "FR" });
   });
 
   it("without a valid rate the total stays null", () => {
@@ -68,14 +67,14 @@ describe("buildCheckout", () => {
 
   it("a quantity lowered by stock or a removed product marks the cart changed", () => {
     const low = product({ variants: [{ ...product().variants[0], stock: 1 }] });
-    expect(buildCheckout({ items, products: [low], settings, country: "FR", rateId: "test-rate" }).cartChanged).toBe(true);
-    const gone = buildCheckout({ items, products: [], settings, country: "FR", rateId: "test-rate" });
+    expect(buildCheckout({ items, products: [low], settings, country: "FR", rateId: "flat" }).cartChanged).toBe(true);
+    const gone = buildCheckout({ items, products: [], settings, country: "FR", rateId: "flat" });
     expect(gone.cartChanged).toBe(true);
     expect(gone.lines).toHaveLength(0);
   });
 
   it("ignores prices sent by the browser", () => {
-    const d = buildCheckout({ items: [{ ...items[0], priceCents: 1 }], products: [product()], settings, country: "FR", rateId: "test-rate" });
+    const d = buildCheckout({ items: [{ ...items[0], priceCents: 1 }], products: [product()], settings, country: "FR", rateId: "flat" });
     expect(d.subtotalCents).toBe(2000);
   });
 });
