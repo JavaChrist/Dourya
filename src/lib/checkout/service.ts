@@ -23,6 +23,7 @@ import type { OrderLineSnapshot } from "@/lib/orders/types";
 import type { ShippingSettings } from "@/lib/shipping/types";
 import type { Product } from "@/lib/types";
 import { buildCheckout, checkoutGate, type GateReason } from "./build";
+import { checkoutEmail, type CheckoutCustomer } from "./email";
 import type { CheckoutSwitch } from "./test-preview";
 
 export type PlaceOrderInput = {
@@ -41,7 +42,8 @@ export type PlaceOrderDeps = {
   stripe: StripeAccess | null;
   products: Product[];
   settings: ShippingSettings;
-  customer: { uid: string } | null;
+  /** Signed-in customer (session cookie): the order is tied to this account and its e-mail. null = guest. */
+  customer: CheckoutCustomer | null;
   origin: string;
   /** Test preview switch (see test-preview.ts). Omitted = config values. */
   checkout?: CheckoutSwitch;
@@ -99,7 +101,7 @@ async function placeOrderOnce(input: PlaceOrderInput, deps: PlaceOrderDeps, mayR
 
   // Form
   const fieldErrors: FieldErrors = {};
-  const email = typeof input.email === "string" ? input.email.trim().toLowerCase() : "";
+  const email = checkoutEmail(input.email, deps.customer);
   if (!EMAIL.test(email) || email.length > 254) fieldErrors.email = "Adresse e-mail invalide.";
   const address = validateAddress(input.address);
   if (!address.ok) Object.assign(fieldErrors, address.errors);

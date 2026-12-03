@@ -7,7 +7,7 @@ export const metadata: Metadata = { title: "Commande", robots: { index: false } 
 
 async function CheckoutContent() {
   const user = await getSessionUser();
-  return <CheckoutForm defaultEmail={user?.email ?? ""} />;
+  return <CheckoutForm accountEmail={user?.email || null} />;
 }
 
 export default function CheckoutPage() {

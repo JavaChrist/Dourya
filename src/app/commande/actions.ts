@@ -102,7 +102,7 @@ export async function placeOrderAction(input: {
       acceptTerms: input?.acceptTerms,
       expectedTotalCents: input?.expectedTotalCents,
     },
-    { stripe: getStripe(), products, settings, customer: user ? { uid: user.uid } : null, origin, checkout: checkoutSwitch(process.env, stripeMode()) },
+    { stripe: getStripe(), products, settings, customer: user ? { uid: user.uid, email: user.email } : null, origin, checkout: checkoutSwitch(process.env, stripeMode()) },
   );
   if (result.kind === "redirect") {
     // Only Stripe's hosted page or our own return page.

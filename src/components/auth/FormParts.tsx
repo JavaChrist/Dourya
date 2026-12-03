@@ -2,7 +2,7 @@ import { AlertTriangle, CheckCircle2, ChevronDown, Info, LoaderCircle } from "lu
 import type { InputHTMLAttributes, ReactNode, SelectHTMLAttributes } from "react";
 
 export const inputClass =
-  "mt-1.5 h-11 w-full rounded-full border-2 border-secondary/40 bg-white px-4 text-base text-ink focus:border-ink focus:outline-none aria-[invalid=true]:border-pink-strong";
+  "mt-1.5 h-11 w-full rounded-full border-2 border-secondary/40 bg-white px-4 text-base text-ink focus:border-ink focus:outline-none aria-[invalid=true]:border-pink-strong read-only:bg-surface-muted read-only:focus:border-secondary/40";
 
 /** Native select with its own chevron: never touching the edge, the text never runs under it. */
 export function Select({ className = "", children, ...select }: SelectHTMLAttributes<HTMLSelectElement>) {
