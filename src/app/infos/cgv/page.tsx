@@ -81,8 +81,9 @@ export default function CgvPage() {
         </p>
         <p>
           Les prix sont indiqués en euros. TVA non applicable en raison de la franchise en base de TVA. Pour les achats
-          Boutique, les frais et le délai de livraison sont communiqués avant la validation de la commande. Le prix
-          applicable est celui présenté au client au moment où il confirme sa commande.
+          Boutique, la livraison est facturée selon un tarif forfaitaire par commande : le tarif forfaitaire applicable
+          est affiché avant la validation de la commande, avec le délai de livraison. Le prix applicable est celui
+          présenté au client au moment où il confirme sa commande.
         </p>
 
         <H2 id="commande">4. Commande et paiement Boutique</H2>
@@ -92,8 +93,8 @@ export default function CgvPage() {
           son obligation de paiement avant d’accéder à la page de paiement hébergée par Stripe.
         </p>
         <p>
-          Le paiement s’effectue par carte bancaire, Apple Pay ou Google Pay selon les options disponibles au moment du
-          paiement et la compatibilité de l’appareil. DOURYA ne reçoit ni ne conserve le numéro complet de la carte ni
+          Le paiement s’effectue uniquement par carte bancaire, le cas échéant via Apple Pay ou Google Pay selon les
+          options disponibles au moment du paiement et la compatibilité de l’appareil. DOURYA ne reçoit ni ne conserve le numéro complet de la carte ni
           son cryptogramme.
         </p>
         <p>La commande est confirmée après acceptation du paiement. DOURYA adresse au client un e-mail récapitulatif.</p>
@@ -110,7 +111,12 @@ export default function CgvPage() {
           L’abonnement coûte <strong>11,95 € par mois</strong>, livraison comprise en France métropolitaine. Le premier
           paiement intervient à la souscription. Sauf résiliation, les échéances suivantes sont débitées
           automatiquement chaque mois sur le moyen de paiement enregistré chez Stripe, à la date indiquée dans le
-          récapitulatif d’abonnement. Les moyens de paiement sont ceux proposés lors de la souscription.
+          récapitulatif d’abonnement. Le paiement s’effectue uniquement par carte bancaire, le cas échéant via Apple
+          Pay ou Google Pay.
+        </p>
+        <p>
+          L’adresse de livraison des packs est saisie sur dourya.fr lors de la souscription et vérifiée avant le
+          paiement : elle doit se situer en France métropolitaine, Corse comprise.
         </p>
         <p>
           DOURYA informe l’abonné à l’avance de toute modification du prix applicable à une prochaine échéance, afin

@@ -12,14 +12,15 @@ En **France métropolitaine uniquement, Corse comprise**. Les adresses en outre-
 
 ## Boutique
 
-- **Transporteur** : La Poste. L'offre utilisée dépend du poids emballé et du format de l'envoi.
+- **Transporteur** : La Poste.
 - **Délai d'expédition** : sous deux jours ouvrés après la confirmation du paiement. Pour un article sur mesure, le délai de fabrication est indiqué avant la commande.
-- **Frais de livraison** : affichés avant la validation de la commande. [À compléter par DOURYA : grille des tarifs par poids / format, et éventuel seuil de livraison offerte, une fois les tarifs saisis dans l'admin.]
+- **Frais de livraison** : un tarif forfaitaire unique par commande, quel que soit le nombre d'articles, affiché dans le panier avant la validation de la commande. Il n'y a pas de seuil de livraison offerte.
 - **Délai d'acheminement indicatif** : [À compléter par DOURYA selon l'offre La Poste retenue (Lettre verte, Lettre suivie, Colissimo…).]
 
 ## Dopamine Mail Club
 
 - Livraison **comprise** dans le prix de 11,95 € par mois.
+- L'adresse de livraison est saisie sur dourya.fr lors de la souscription et vérifiée avant le paiement (France métropolitaine, Corse comprise).
 - Les commandes réglées du 16 du mois précédent au 15 du mois en cours inclus (23 h 59, heure de Paris) correspondent au pack du mois en cours.
 - Les expéditions commencent le 1ᵉʳ du mois du pack. Les dernières commandes de la période partent au plus tard cinq jours ouvrés après le 15.
 - Délai indicatif d'acheminement en Lettre verte : trois jours ouvrables après l'expédition.

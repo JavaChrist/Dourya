@@ -35,7 +35,7 @@ Vos données bancaires sont saisies sur la page sécurisée de **Stripe** et con
 ### 2.4 Le Dopamine Mail Club (abonnement)
 
 - **Données** :
-  - votre **adresse de livraison**, saisie sur la page de paiement Stripe (seule une adresse en France métropolitaine est acceptée) ;
+  - votre **adresse de livraison**, saisie sur dourya.fr lors de la souscription et vérifiée avant le paiement (seule une adresse en France métropolitaine, Corse comprise, est acceptée), enregistrée par DOURYA puis transmise à Stripe pour l'abonnement ;
   - votre **adresse e-mail** de compte, transmise à Stripe pour l'abonnement ;
   - les **informations de l'abonnement** : statut (actif, résilié, impayé…), prix, date de fin de la période en cours, résiliation demandée ou non, identifiants techniques Stripe ;
   - **un enregistrement par pack payé** : référence de facture, montant, date de paiement, adresse de livraison du pack, statut d'envoi et date d'envoi.
@@ -151,8 +151,8 @@ Version du [À compléter : date de publication]. DOURYA peut modifier cette pol
 
 ## Notes techniques (pour l'équipe, à ne pas publier)
 
-- Collections Firestore : `users` (profil, `consents.newsletter`), `users/{uid}/addresses`, `users/{uid}/cart` (panier du compte), `orders` (+ `events`), `checkoutAttempts`, `dataRequests`, `withdrawals`, `subscriptions`, `mailClubDeliveries`, `mailClubPacks`, `emailLog`, `emailSuppressions`, `emailTemplates`, `inventory`, `settings`, `rateLimits`.
+- Collections Firestore : `users` (profil, `consents.newsletter`), `users/{uid}/addresses`, `users/{uid}/cart` (panier du compte), `orders` (+ `events`), `checkoutAttempts`, `dataRequests`, `withdrawals`, `subscriptions`, `mailClubAddresses`, `mailClubDeliveries`, `mailClubPacks`, `emailLog`, `emailSuppressions`, `emailTemplates`, `inventory`, `settings`, `rateLimits`.
 - TTL : `emailLog` (90 j) et `rateLimits` portent `expiresAt`. La purge n'a lieu que si la politique TTL Firestore est activée sur ces deux groupes (voir `docs/ARCHITECTURE.md`). **À vérifier dans la console Firestore avant publication**, sinon la mention « suppression automatique » est fausse.
-- Mail Club : adresse collectée par Stripe Checkout (`shipping_address_collection`, FR seulement, Stripe ne filtre pas les codes postaux), copiée dans `subscriptions/{id}.shipping` puis figée dans `mailClubDeliveries/{invoiceId}.shipping` au paiement. Un code postal 97/98 saisi avec le pays FR est signalé dans l'admin Mail Club.
+- Mail Club : adresse saisie sur dourya.fr et vérifiée par le serveur (France métropolitaine, Corse comprise) avant la création de la session Stripe, enregistrée dans `mailClubAddresses/{customerId}` (serveur seul) et transmise au client Stripe. Elle est copiée dans `subscriptions/{id}.shipping` puis figée dans `mailClubDeliveries/{invoiceId}.shipping` au paiement. Si Stripe renvoie une autre adresse, l'adresse validée est gardée et l'écart est signalé dans l'admin Mail Club (`stripe_changed`). Les abonnements antérieurs dont l'adresse est hors zone restent signalés (`outside_zone`).
 - `checkoutAttempts` : tentatives de paiement Boutique, avec expiration Stripe. Pas de purge automatique : [à décider].
 - Suppression de compte : manuelle, voir `docs/SUPPRESSION-COMPTE-ET-RESILIATIONS.md`.
