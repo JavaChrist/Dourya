@@ -4,7 +4,7 @@ import { createContext, Suspense, useCallback, useContext, useEffect, useMemo, u
 import { usePathname } from "next/navigation";
 import { cartStateAction, mergeGuestCartAction, saveAccountCartAction, type CartWriteResult } from "@/app/panier/cart-actions";
 import { CART_LIMITS, lineKey, sanitizeCartItems } from "@/lib/cart/items";
-import { isMergeId } from "@/lib/cart/sync";
+import { isMergeId, rebaseCartEdits } from "@/lib/cart/sync";
 import type { CartItem } from "@/lib/cart/types";
 
 /**
@@ -16,6 +16,9 @@ import type { CartItem } from "@/lib/cart/types";
  * `ready` stays false and nothing is shown or saved. Every account write carries the
  * owner it was made for: the server refuses it when the session changed, and a local
  * epoch drops saves still queued after a sign-out or an account change.
+ * Each save carries the server revision it was made on: when another tab or device
+ * wrote in between, the server refuses it and this tab replays its own edits on the
+ * newer cart (rebaseCartEdits), so independent edits never overwrite each other.
  * At sign-in the guest cart is merged into the account cart (idempotent per mergeId)
  * and removed from the browser only once the server has confirmed the merge.
  * Prices are always computed by the server (see app/panier/actions.ts).
@@ -116,6 +119,9 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const lastResolve = useRef(0);
   /** Local account-cart edits not yet confirmed by the server. */
   const dirty = useRef(false);
+  /** Last account cart known from the server, and its revision. */
+  const base = useRef<CartItem[]>([]);
+  const rev = useRef(0);
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const saveChain = useRef<Promise<void>>(Promise.resolve());
   const channel = useRef<BroadcastChannel | null>(null);
@@ -133,12 +139,31 @@ export function CartProvider({ children }: { children: ReactNode }) {
       owner.current = next;
       epoch.current += 1;
       dirty.current = false;
+      base.current = [];
+      rev.current = 0;
       if (saveTimer.current) clearTimeout(saveTimer.current);
       saveTimer.current = null;
       show([]);
       setReady(false);
     },
     [show],
+  );
+
+  const scheduleSave = useCallback((delay: number) => {
+    if (saveTimer.current) clearTimeout(saveTimer.current);
+    saveTimer.current = setTimeout(() => flushRef.current(), delay);
+  }, []);
+
+  /** Takes a newer server cart; local edits not saved yet are replayed on it. */
+  const adopt = useCallback(
+    (items: CartItem[], revision: number) => {
+      const next = dirty.current ? rebaseCartEdits(base.current, current.current, items) : items;
+      base.current = items;
+      rev.current = revision;
+      show(next);
+      if (dirty.current) scheduleSave(0);
+    },
+    [show, scheduleSave],
   );
 
   const flush = useCallback(() => {
@@ -150,17 +175,21 @@ export function CartProvider({ children }: { children: ReactNode }) {
     saveChain.current = saveChain.current.then(async () => {
       if (at !== epoch.current || !dirty.current) return;
       const sent = current.current;
-      const result: CartWriteResult = await saveAccountCartAction(uid, sent).catch(() => ({ ok: false, reason: "failed" }) as const);
+      const result: CartWriteResult = await saveAccountCartAction(uid, sent, rev.current).catch(() => ({ ok: false, reason: "failed" }) as const);
       if (at !== epoch.current) return;
       if (result.ok) {
+        base.current = result.items;
+        rev.current = result.rev;
         if (current.current === sent) dirty.current = false;
+      } else if (result.reason === "conflict") {
+        adopt(result.items, result.rev); // another tab or device saved first
       } else if (result.reason === "owner_changed") {
         void resolveRef.current();
       } else if (!saveTimer.current) {
         saveTimer.current = setTimeout(() => flushRef.current(), RETRY_DELAY_MS);
       }
     });
-  }, []);
+  }, [adopt]);
 
   const resolve = useCallback(async () => {
     const seq = ++resolveSeq.current;
@@ -185,12 +214,14 @@ export function CartProvider({ children }: { children: ReactNode }) {
     if (!same) switchOwner(uid);
     const at = epoch.current;
     let next = state.items;
+    let nextRev = state.rev;
     const guest = readGuest();
     if (guest.items.length > 0) {
       const merged = await mergeGuestCartAction(uid, guest.items, guest.mergeId).catch(() => null);
       if (seq !== resolveSeq.current || at !== epoch.current) return;
       if (merged?.ok) {
         next = merged.items;
+        nextRev = merged.rev;
         dropMergedGuest(guest.mergeId);
       } else if (merged?.reason === "owner_changed") {
         void resolveRef.current();
@@ -198,10 +229,10 @@ export function CartProvider({ children }: { children: ReactNode }) {
       }
       // Other failures: the guest cart stays in the browser and is merged at the next check.
     }
-    // Same account with local edits not yet saved: they win, the pending save sends them.
-    if (!(same && dirty.current)) show(next);
+    // Same account with local edits not yet saved: they are replayed on the server cart.
+    adopt(next, nextRev);
     setReady(true);
-  }, [show, switchOwner]);
+  }, [adopt, show, switchOwner]);
 
   useEffect(() => {
     resolveRef.current = resolve;
@@ -261,10 +292,9 @@ export function CartProvider({ children }: { children: ReactNode }) {
         return;
       }
       dirty.current = true;
-      if (saveTimer.current) clearTimeout(saveTimer.current);
-      saveTimer.current = setTimeout(() => flushRef.current(), SAVE_DELAY_MS);
+      scheduleSave(SAVE_DELAY_MS);
     },
-    [show],
+    [show, scheduleSave],
   );
 
   const signedIn = useCallback(() => {

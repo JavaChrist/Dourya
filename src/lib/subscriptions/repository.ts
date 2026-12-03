@@ -232,6 +232,17 @@ export async function listUserSubscriptions(uid: string, max: number | null = 20
   return snap.docs.map((d) => toSubscription(d.id, d.data())).sort((a, b) => (b.createdAt ?? "").localeCompare(a.createdAt ?? ""));
 }
 
+/**
+ * Addresses the customer validated on dourya.fr before a Mail Club payment, newest
+ * first (GDPR export). Includes those of abandoned payments, which have no subscription.
+ */
+export async function listUserValidatedAddresses(uid: string): Promise<{ customerId: string; shipping: ShippingAddress | null; test: boolean; createdAt: string | null }[]> {
+  const snap = await validatedAddresses().where("uid", "==", uid).get();
+  return snap.docs
+    .map((d) => ({ customerId: d.id, shipping: (d.get("shipping") as ShippingAddress | undefined) ?? null, test: isTest(d.data()), createdAt: iso(d.get("createdAt")) }))
+    .sort((a, b) => (b.createdAt ?? "").localeCompare(a.createdAt ?? ""));
+}
+
 /** A customer's packs, newest first. `max: null` reads them all (GDPR export). */
 export async function listUserDeliveries(uid: string, max: number | null = 100): Promise<Delivery[]> {
   const query = deliveries().where("uid", "==", uid);

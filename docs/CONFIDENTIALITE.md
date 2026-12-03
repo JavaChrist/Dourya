@@ -131,7 +131,7 @@ Les sauvegardes et les journaux de nos prestataires suivent leurs propres durée
 Vous disposez des droits d'accès, de rectification, d'effacement, de limitation, d'opposition et de portabilité, ainsi que du droit de définir des directives sur le sort de vos données après votre décès.
 
 - **Rectification** : depuis *Mon compte* (nom, adresses).
-- **Accès et portabilité** : *Mon compte → Mes données → Exporter mes données*. Le fichier comprend votre profil, vos adresses, votre panier, vos commandes, vos demandes et, le cas échéant, votre abonnement Mail Club et vos packs.
+- **Accès et portabilité** : *Mon compte → Mes données → Exporter mes données*. Le fichier comprend votre profil, vos adresses, votre panier, vos commandes, vos demandes et, le cas échéant, votre abonnement Mail Club, vos packs et les adresses de livraison saisies pour le Mail Club.
 - **Effacement** : *Mon compte → Mes données → Supprimer mon compte*, ou par e-mail à contact@dourya.fr. La demande est traitée par DOURYA dans un délai d'un mois au plus. Les données que la loi impose de garder (pièces comptables) sont conservées pour la durée légale, à l'écart. Un abonnement Mail Club en cours est résilié avant la suppression.
 - **Newsletter** : retrait du consentement à tout moment depuis votre compte ou le lien de désinscription.
 - **Changement d'adresse Mail Club** : écrivez à contact@dourya.fr avant la préparation du pack suivant. [À confirmer par DOURYA : procédure de mise à jour de l'adresse côté Stripe.]
