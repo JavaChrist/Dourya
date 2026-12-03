@@ -15,9 +15,13 @@ export function WithdrawSubscription() {
   const router = useRouter();
 
   return (
-    <div className="space-y-3">
+    <section aria-labelledby="mail-club-withdraw" className="space-y-3 rounded-lg p-4 ring-1 ring-secondary/40">
+      <h3 id="mail-club-withdraw" className="font-display text-xl font-semibold text-ink">
+        Rétractation (14 jours)
+      </h3>
       <p className="text-sm text-ink-muted">
-        Vous pouvez vous rétracter dans les 14 jours suivant la réception de votre premier pack. L&apos;abonnement est alors arrêté tout de suite.
+        Dans les 14 jours suivant la réception de votre premier pack. L&apos;abonnement est arrêté tout de suite et vous êtes remboursé ; un pack déjà
+        reçu est à nous renvoyer.
       </p>
       <button
         type="button"
@@ -27,7 +31,7 @@ export function WithdrawSubscription() {
           const ok = await ask({
             title: "Se rétracter du Mail Club ?",
             message:
-              "Votre abonnement sera arrêté immédiatement : plus aucun prélèvement ni envoi. Vous recevrez un accusé de réception par e-mail et nous reviendrons vers vous pour le remboursement.",
+              "Votre abonnement sera arrêté immédiatement : plus aucun prélèvement ni envoi. Vous serez remboursé de ce que vous avez payé et un pack déjà reçu est à nous renvoyer. Vous recevrez un accusé de réception par e-mail. Pour seulement arrêter les prochains prélèvements, choisissez plutôt « Résilier l'abonnement ».",
             confirmLabel: "Confirmer la rétractation",
             cancelLabel: "Garder mon abonnement",
             tone: "danger",
@@ -43,6 +47,6 @@ export function WithdrawSubscription() {
       </button>
       {state.status !== "idle" && state.message && <Notice tone={state.status === "ok" ? "success" : "error"}>{state.message}</Notice>}
       {confirmDialog}
-    </div>
+    </section>
   );
 }

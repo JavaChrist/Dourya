@@ -12,6 +12,7 @@ import { LIVE_STATUSES, type SubscriptionStatus } from "@/lib/payments/stripe-su
 import { getStripe } from "@/lib/payments/stripe";
 import { getUserSubscription, listUserDeliveries } from "@/lib/subscriptions/repository";
 import { confirmMailClubReturn } from "@/lib/subscriptions/service";
+import { PACK_STATE_LABEL, packState } from "@/lib/withdrawals/blocking";
 import { getWithdrawal } from "@/lib/withdrawals/repository";
 
 export const metadata: Metadata = { title: "Abonnement" };
@@ -52,7 +53,10 @@ async function SubscriptionContent({ searchParams }: { searchParams: PageProps<"
 
   const live = LIVE_STATUSES.includes(sub.status);
   const end = formatDate(sub.currentPeriodEnd);
-  const withdrawal = await getWithdrawal("mail_club", sub.id);
+  // Packs not yet posted follow the withdrawal of their own subscription (an earlier one included).
+  const subIds = [...new Set([sub.id, ...deliveries.filter((d) => d.status !== "sent").map((d) => d.subscriptionId)])];
+  const withdrawalOf = new Map(await Promise.all(subIds.map(async (id) => [id, await getWithdrawal("mail_club", id)] as const)));
+  const withdrawal = withdrawalOf.get(sub.id) ?? null;
   return (
     <div className="space-y-5">
       {sub.test && <Notice tone="info">Abonnement TEST : paiement Stripe de test, aucun prélèvement réel et aucun envoi.</Notice>}
@@ -100,11 +104,15 @@ async function SubscriptionContent({ searchParams }: { searchParams: PageProps<"
       {live && sub.cancelAtPeriodEnd && (
         <Notice tone="info">Résiliation enregistrée : aucun nouveau prélèvement. Le pack déjà payé vous sera envoyé.</Notice>
       )}
-      {live && !sub.cancelAtPeriodEnd && <CancelSubscription endLabel={end || "la fin du mois payé"} />}
-      {withdrawal ? (
+      {withdrawal && (
         <Notice tone="info">Rétractation reçue le {formatDate(withdrawal.receivedAt)}. Nous revenons vers vous pour le remboursement.</Notice>
-      ) : (
-        live && <WithdrawSubscription />
+      )}
+      {/* Two different ways to end the contract, each in its own titled box so they are never mistaken for each other. */}
+      {live && (!sub.cancelAtPeriodEnd || !withdrawal) && (
+        <div className="grid gap-4 sm:grid-cols-2">
+          {!sub.cancelAtPeriodEnd && <CancelSubscription endLabel={end || "la fin du mois payé"} />}
+          {!withdrawal && <WithdrawSubscription />}
+        </div>
       )}
       {!live && (
         <ButtonLink href="/infos/mail-club" variant="alt" className="border-2 border-secondary">
@@ -121,7 +129,11 @@ async function SubscriptionContent({ searchParams }: { searchParams: PageProps<"
             {deliveries.map((d) => (
               <li key={d.id} className="flex min-h-12 items-center justify-between gap-4 py-2">
                 <span>Pack payé le {formatDate(d.paidAt)}</span>
-                <span className="text-sm font-semibold">{d.status === "sent" ? `Envoyé le ${formatDate(d.sentAt)}` : "En préparation"}</span>
+                <span className="text-sm font-semibold">
+                  {d.status === "sent"
+                    ? `Envoyé le ${formatDate(d.sentAt)}`
+                    : PACK_STATE_LABEL[packState(d.status, withdrawalOf.get(d.subscriptionId)?.status ?? null)]}
+                </span>
               </li>
             ))}
           </ul>

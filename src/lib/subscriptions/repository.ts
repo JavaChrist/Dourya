@@ -3,6 +3,8 @@ import { Timestamp, type DocumentData } from "firebase-admin/firestore";
 import { isMetropolitanFrancePostcode } from "@/lib/account/validation";
 import { adminDb } from "@/lib/firebase/admin-db";
 import { LIVE_STATUSES, type InvoiceView, type ShippingAddress, type SubscriptionStatus, type SubscriptionView } from "@/lib/payments/stripe-subscriptions";
+import { canMarkPackSent } from "@/lib/withdrawals/blocking";
+import { withdrawalDocId } from "@/lib/withdrawals/eligibility";
 
 /**
  * Mail Club data, written by the server only (Admin SDK; refused to the
@@ -260,13 +262,24 @@ export async function listDeliveries(status: Delivery["status"]): Promise<Delive
   return snap.docs.map((d) => toDelivery(d.id, d.data())).sort((a, b) => (a.paidAt ?? "").localeCompare(b.paidAt ?? ""));
 }
 
-/** Admin: the pack has been posted. False when it does not exist, was already marked or is a TEST pack. */
-export async function markDeliverySent(id: string, adminUid: string, now: Date): Promise<boolean> {
+export type MarkSentResult = "sent" | "not_found" | "withdrawn";
+
+/**
+ * Admin: the pack has been posted. not_found when it does not exist, was already
+ * marked or is a TEST pack; withdrawn when the subscriber withdrew (the
+ * withdrawal is read in the same transaction, so a click racing it is refused).
+ */
+export async function markDeliverySent(id: string, adminUid: string, now: Date): Promise<MarkSentResult> {
   const ref = deliveries().doc(id);
-  return adminDb().runTransaction(async (tx) => {
+  return adminDb().runTransaction(async (tx): Promise<MarkSentResult> => {
     const snap = await tx.get(ref);
-    if (!snap.exists || snap.get("status") !== "to_send" || isTest(snap.data()!)) return false;
+    if (!snap.exists || snap.get("status") !== "to_send" || isTest(snap.data()!)) return "not_found";
+    const subscriptionId = snap.get("subscriptionId");
+    if (typeof subscriptionId === "string" && subscriptionId) {
+      const withdrawal = await tx.get(adminDb().collection("withdrawals").doc(withdrawalDocId("mail_club", subscriptionId)));
+      if (!canMarkPackSent("to_send", withdrawal.exists ? withdrawal.get("status") : null)) return "withdrawn";
+    }
     tx.update(ref, { status: "sent", sentAt: Timestamp.fromDate(now), sentBy: adminUid });
-    return true;
+    return "sent";
   });
 }

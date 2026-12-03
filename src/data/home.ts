@@ -1,5 +1,7 @@
+import { mailClubConfig } from "@/config/commerce";
 import { withoutDemo } from "@/lib/catalog/demo";
 import { isDraftPhotoUrl, isPublicPhotoUrl } from "@/lib/catalog/draft-photo-url";
+import { formatPrice } from "@/lib/format";
 import type {
   AutoCarouselConfig,
   MailClubConfig,
@@ -98,10 +100,10 @@ export const mailClub: MailClubConfig = {
   eyebrow: "Mail Club",
   title: "Le Mail Club DOURYA",
   description:
-    "Texte de démonstration : présentez ici le principe du Mail Club, ce que l'on reçoit et à quel rythme.",
+    `Un pack surprise différent chaque mois, ${formatPrice(mailClubConfig.priceCents)} livraison incluse. Sans engagement, résiliable à tout moment.`,
   cta: { href: "/infos/mail-club", label: "Découvrir le Mail Club" },
   background: { kind: "sparkle" },
-  isDemo: true,
+  isDemo: false,
 };
 
 /** Background of each home section, editable without touching components. */

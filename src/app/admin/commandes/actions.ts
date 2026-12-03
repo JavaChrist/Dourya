@@ -9,6 +9,7 @@ import { CARRIERS } from "@/lib/orders/carriers";
 import { setFulfilmentStatus } from "@/lib/orders/repository";
 import type { FulfilmentStatus, TrackingInfo } from "@/lib/orders/types";
 import { allowAction } from "@/lib/security/limit";
+import { ORDER_SHIPPING_BLOCKED_REASON } from "@/lib/withdrawals/blocking";
 
 const TARGETS: readonly FulfilmentStatus[] = ["preparing", "ready", "shipped", "delivered", "returned"];
 const ORDER_ID = /^[A-Za-z0-9_-]{1,128}$/;
@@ -18,6 +19,7 @@ const REASONS: Record<string, string> = {
   tracking_required: "Ce mode d'envoi est suivi : indiquez le numéro de suivi.",
   delivery_proof_required: "Confirmez la livraison.",
   fulfilment_not_started: "Cette commande n'est pas payée.",
+  withdrawal_open: ORDER_SHIPPING_BLOCKED_REASON,
 };
 
 function readTracking(formData: FormData): TrackingInfo | null | "invalid" {

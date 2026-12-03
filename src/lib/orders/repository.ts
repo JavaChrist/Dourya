@@ -5,6 +5,8 @@ import { DEFAULT_FLAT_RATE_CENTS, defaultShippingSettings, isValidFlatRate } fro
 import type { ShippingAddress } from "@/lib/commerce-types";
 import { adminDb } from "@/lib/firebase/admin-db";
 import type { ShippingSettings } from "@/lib/shipping/types";
+import { orderShippingBlocked } from "@/lib/withdrawals/blocking";
+import { withdrawalDocId } from "@/lib/withdrawals/eligibility";
 import { interpretPayment, type PaymentView } from "./payment-status";
 import { initialFulfilment, nextFulfilmentStatus, nextPaymentStatus } from "./transitions";
 import type { DeliveryProof, EventSource, FulfilmentStatus, OrderEvent, OrderLineSnapshot, OrderRecord, PaymentStatus, ShippingChoice, StockHold, TrackingInfo } from "./types";
@@ -517,6 +519,11 @@ export async function setFulfilmentStatus(
     const snap = await tx.get(ref);
     if (!snap.exists) return { kind: "not_found" };
     const order = toOrderRecord(snap.id, snap.data()!);
+    // An open withdrawal (received, not yet refunded or closed) stops the parcel from leaving.
+    if (target === "shipped" && order.fulfilmentStatus !== "shipped") {
+      const withdrawal = await tx.get(db().collection("withdrawals").doc(withdrawalDocId("order", orderId)));
+      if (orderShippingBlocked(withdrawal.exists ? withdrawal.get("status") : null)) return { kind: "refused", reason: "withdrawal_open" };
+    }
     const tracking = target === "shipped" && opts.tracking ? opts.tracking : order.tracking;
     const move = nextFulfilmentStatus(order.fulfilmentStatus, target, {
       paymentStatus: order.paymentStatus,

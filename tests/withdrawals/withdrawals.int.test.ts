@@ -1,11 +1,12 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { testOutbox } from "@/lib/email/send";
 import { adminDb } from "@/lib/firebase/admin-db";
-import { applyPaymentState, attachPayment, createOrderWithReservation, getOrder, listOrderEvents, type CreateOrderInput } from "@/lib/orders/repository";
+import { Timestamp } from "firebase-admin/firestore";
+import { applyPaymentState, attachPayment, createOrderWithReservation, getOrder, listOrderEvents, setFulfilmentStatus, type CreateOrderInput } from "@/lib/orders/repository";
 import type { StripeAccess } from "@/lib/payments/stripe";
 import { StripeError, type StripeClient } from "@/lib/payments/stripe-client";
 import type { SubscriptionClient, SubscriptionView } from "@/lib/payments/stripe-subscriptions";
-import { getUserSubscription, saveSubscription } from "@/lib/subscriptions/repository";
+import { getUserSubscription, listDeliveries, markDeliverySent, saveSubscription } from "@/lib/subscriptions/repository";
 import { getWithdrawal, listWithdrawals, lookupOrderForWithdrawal, setWithdrawalStatus } from "@/lib/withdrawals/repository";
 import { submitOrderWithdrawal, withdrawMailClub } from "@/lib/withdrawals/service";
 
@@ -134,6 +135,25 @@ describe("order withdrawal", () => {
   });
 });
 
+describe("order withdrawal stops the shipping", () => {
+  it("refuses « shipped » while the withdrawal is open, allows it once handled", async () => {
+    const id = await paidOrder();
+    expect(await setFulfilmentStatus(id, "ready", { adminUid: "admin_1" }, T1)).toMatchObject({ kind: "updated", to: "ready" });
+    await submitOrderWithdrawal({ orderId: id, who: { uid: "user_a" }, name: "Client Test", lineIndexes: ["0"], now: T1 });
+    expect(await setFulfilmentStatus(id, "shipped", { adminUid: "admin_1" }, T1)).toEqual({ kind: "refused", reason: "withdrawal_open" });
+    expect((await getOrder(id))?.fulfilmentStatus).toBe("ready");
+    // Refunded in Stripe and marked by the admin: the remaining items may go out.
+    expect(await setWithdrawalStatus(`order_${id}`, "refunded", "admin_1", T1)).toBe(true);
+    expect(await setFulfilmentStatus(id, "shipped", { adminUid: "admin_1" }, T1)).toMatchObject({ kind: "updated", to: "shipped" });
+  });
+
+  it("an order without withdrawal ships as before", async () => {
+    const id = await paidOrder();
+    await setFulfilmentStatus(id, "ready", { adminUid: "admin_1" }, T1);
+    expect(await setFulfilmentStatus(id, "shipped", { adminUid: "admin_1" }, T1)).toMatchObject({ kind: "updated", to: "shipped" });
+  });
+});
+
 describe("Mail Club withdrawal", () => {
   const shipping = { name: "Client Test", line1: "1 rue Test", postalCode: "75000", city: "Paris", country: "FR" };
   const view = (over: Partial<SubscriptionView> = {}): SubscriptionView => ({
@@ -193,6 +213,35 @@ describe("Mail Club withdrawal", () => {
     expect(await withdrawMailClub({ uid: "user_a", name: "Client Test", email: EMAIL }, fakeStripe().access, T1)).toBe("ok");
     expect(await getWithdrawal("mail_club", "sub_w")).toMatchObject({ stripeCancelled: true });
     expect(testOutbox().sent).toHaveLength(2);
+  });
+
+  // A paid pack not yet posted (live data, as on the real shop).
+  const pack = () =>
+    adminDb().collection("mailClubDeliveries").doc("in_w").set({
+      subscriptionId: "sub_w",
+      uid: "user_a",
+      amountCents: 1195,
+      paidAt: Timestamp.fromDate(T0),
+      shipping,
+      status: "to_send",
+      livemode: true,
+    });
+
+  it("blocks the pack already paid: never marked sent, kept in the history", async () => {
+    await saveSubscription(view(), T0);
+    await pack();
+    expect(await withdrawMailClub({ uid: "user_a", name: "Client Test", email: EMAIL }, fakeStripe().access, T1)).toBe("ok");
+    expect(await markDeliverySent("in_w", "admin_1", T1)).toBe("withdrawn");
+    // Refunded: still never posted, the pack itself is not rewritten.
+    expect(await setWithdrawalStatus("mail_club_sub_w", "refunded", "admin_1", T1)).toBe(true);
+    expect(await markDeliverySent("in_w", "admin_1", T1)).toBe("withdrawn");
+    expect(await listDeliveries("to_send")).toEqual([expect.objectContaining({ id: "in_w", subscriptionId: "sub_w", status: "to_send" })]);
+  });
+
+  it("a pack without withdrawal (resignation at period end) is still posted", async () => {
+    await saveSubscription(view({ cancelAtPeriodEnd: true }), T0);
+    await pack();
+    expect(await markDeliverySent("in_w", "admin_1", T1)).toBe("sent");
   });
 
   it("does nothing without a live subscription", async () => {
