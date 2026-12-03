@@ -56,16 +56,16 @@ gcloud firestore fields ttls update expiresAt --collection-group=emailLog --enab
 gcloud firestore fields ttls update expiresAt --collection-group=rateLimits --enable-ttl --project=dourya
 ```
 
-Vérification, en lecture seule : `npx firebase firestore:indexes --project dourya` doit montrer dans `fieldOverrides` les deux groupes avec `"ttl": true` (au 3 décembre 2026 : liste vide, aucune règle active). Avec gcloud : `gcloud firestore fields ttls list --project=dourya`. La suppression intervient en général dans les 24 h suivant `expiresAt`, pas à la seconde.
+Vérification, en lecture seule : `npx firebase firestore:indexes --project dourya` doit montrer dans `fieldOverrides` les deux groupes avec `"ttl": true` (actives depuis le 3 décembre 2026, aussi déclarées dans `firestore.indexes.json` pour qu'un déploiement des index ne les retire pas). Avec gcloud : `gcloud firestore fields ttls list --project=dourya`. La suppression intervient en général dans les 24 h suivant `expiresAt`, pas à la seconde.
 
 ## Démarches ouvertes
 
 - [ ] SIREN attribué et saisi dans `src/config/legal.ts`.
-- [ ] Politiques TTL `emailLog` et `rateLimits` actives.
+- [x] Politiques TTL `emailLog` et `rateLimits` actives (3 décembre 2026).
 - [ ] Catégorie « Test » masquée de la boutique avant l'ouverture.
-- [ ] Autorisation de Christian pour fusionner la PR #6 et déployer en production.
+- [x] Autorisation de Christian pour fusionner la PR #6 et déployer en production (3 décembre 2026), SIREN communiqué plus tard.
 - [ ] Première commande réelle, puis premier remboursement, vérifiés de bout en bout.
-- Mail Club : reste fermé (`liveEnabled: false` dans `src/config/commerce.ts`), aucune date décidée.
+- Mail Club : ouvert le 3 décembre 2026 (`liveEnabled: true` dans `src/config/commerce.ts`). Pour fermer les nouveaux abonnements : remettre `false`.
 
 ## Historique
 

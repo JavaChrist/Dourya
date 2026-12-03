@@ -244,9 +244,9 @@ describe("Mail Club customer flows", () => {
 
   it("starts a subscription only when open, with the terms accepted, once", async () => {
     const b = fakeBilling();
-    // Live key, REAL config: the Mail Club stays closed while mailClub.liveEnabled is false.
+    // Live key outside production: the Mail Club stays closed (real subscriptions are for dourya.fr only).
     expect(await startMailClub({ user: { uid: user.uid, email: user.email }, shipping: user.shipping, acceptTerms: true, stripe: b.access, sw: { ...OPEN, checkoutEnabled: false }, origin: ORIGIN, now: T0 })).toEqual({ kind: "closed", reason: "checkout_closed" });
-    expect(await startMailClub({ user: { uid: user.uid, email: user.email }, shipping: user.shipping, acceptTerms: true, stripe: { ...b.access, mode: "live" }, sw: mailClubSwitch({ VERCEL_ENV: "production" }, "live", user.uid), origin: ORIGIN, now: T0 })).toMatchObject({ kind: "closed" });
+    expect(await startMailClub({ user: { uid: user.uid, email: user.email }, shipping: user.shipping, acceptTerms: true, stripe: { ...b.access, mode: "live" }, sw: mailClubSwitch({ VERCEL_ENV: "preview" }, "live", user.uid), origin: ORIGIN, now: T0 })).toMatchObject({ kind: "closed" });
     expect(await startMailClub({ user: { uid: user.uid, email: user.email }, shipping: user.shipping, acceptTerms: false, stripe: b.access, sw: OPEN, origin: ORIGIN, now: T0 })).toEqual({ kind: "terms" });
     // The TEST opening never works with a live key.
     expect(await startMailClub({ user: { uid: user.uid, email: user.email }, shipping: user.shipping, acceptTerms: true, stripe: { ...b.access, mode: "live" }, sw: TEST_OPEN, origin: ORIGIN, now: T0 })).toEqual({ kind: "closed", reason: "checkout_closed" });

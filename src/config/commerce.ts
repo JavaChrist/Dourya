@@ -102,13 +102,13 @@ export const accountConfig = {
  * is taken (the month already paid is still sent). The price is sent to
  * Stripe with each new subscription (no product to create in the dashboard);
  * changing it here only applies to new subscribers.
- * Sale gated by mailClubSwitch (subscriptions/switch.ts): closed to the
- * public until the go-live; open only to the authorised test account (Stripe
- * test key) on dourya.fr, and on the stripe-test preview.
+ * Sale gated by mailClubSwitch (subscriptions/switch.ts): real subscriptions
+ * on dourya.fr with the live key; the stripe-test preview and the authorised
+ * test account keep a Stripe test key.
  */
 export const mailClubConfig = {
-  /** Real (live) subscriptions. false until the merchant decides the go-live. */
-  liveEnabled: false,
+  /** Real (live) subscriptions: open since the opening (3 December 2026). Set back to false to close new subscriptions at once. */
+  liveEnabled: true,
   productName: "Mail Club DOURYA",
   priceCents: 1195,
   /** Countries a delivery address may be in (ISO codes), checked on dourya.fr before payment. */
