@@ -18,7 +18,7 @@ import type { StripeAccess } from "@/lib/payments/stripe";
 import { StripeError, isCardOnly, isCheckoutSessionId, type CheckoutLine, type CheckoutSession, type CreateSessionInput } from "@/lib/payments/stripe-client";
 import { parseStripeEvent, verifyStripeSignature } from "@/lib/payments/stripe-webhook";
 import { notifyOrder } from "@/lib/notifications/service";
-import { handleSubscriptionEvent } from "@/lib/subscriptions/service";
+import { handleMailClubRefund, handleSubscriptionEvent } from "@/lib/subscriptions/service";
 import type { OrderLineSnapshot } from "@/lib/orders/types";
 import type { ShippingSettings } from "@/lib/shipping/types";
 import type { Product } from "@/lib/types";
@@ -406,6 +406,11 @@ export async function handleStripeWebhook(raw: string, signature: string | null,
     let sessionId: string | null = event.kind === "session" ? event.sessionId : await stripe.client.findSessionIdByPaymentIntent(event.paymentIntentId);
     if (!isCheckoutSessionId(sessionId)) sessionId = null;
     if (!sessionId) {
+      // A refund on a Mail Club payment (Stripe Billing): no Checkout Session behind it.
+      if (event.kind === "payment_intent" && stripe.subscriptions && event.livemode === (stripe.mode === "live")) {
+        const status = await handleMailClubRefund(event.paymentIntentId, event.livemode, stripe.subscriptions, now);
+        if (status !== null) return status;
+      }
       logEvent("stripe_webhook_ignored", { reason: "no_session" });
       return 200;
     }

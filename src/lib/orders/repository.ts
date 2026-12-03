@@ -318,6 +318,11 @@ export async function applyPaymentState(orderId: string, payment: PaymentView, s
     const releases = ["cancelled", "expired", "failed"].includes(status) && order.stockState === "held";
     const holdRefs = order.stockHolds.map((h) => inventory().doc(h.key));
     const holdSnaps = (becomesPaid || releases) && holdRefs.length ? await tx.getAll(...holdRefs) : [];
+    // A refund seen at Stripe settles the customer's open withdrawal: no admin click needed.
+    const refundGrows = read.refundedCents > order.refundedCents;
+    const withdrawalRef = db().collection("withdrawals").doc(withdrawalDocId("order", orderId));
+    const withdrawalSnap = refundGrows ? await tx.get(withdrawalRef) : null;
+    const settlesWithdrawal = withdrawalSnap?.exists === true && withdrawalSnap.get("status") === "received";
 
     const stamp = Timestamp.fromDate(now);
     holdSnaps.forEach((s, i) => {
@@ -348,8 +353,12 @@ export async function applyPaymentState(orderId: string, payment: PaymentView, s
     if (status !== order.paymentStatus) {
       addEvent(tx, ref, { type: "payment_status", source, from: order.paymentStatus, to: status, providerRef: payment.id, code: needsReview }, now);
     }
-    if (read.refundedCents > order.refundedCents) {
+    if (refundGrows) {
       addEvent(tx, ref, { type: "refund", source, amountCents: read.refundedCents - order.refundedCents, providerRef: payment.id }, now);
+    }
+    if (settlesWithdrawal) {
+      tx.update(withdrawalRef, { status: "refunded", handledAt: stamp, handledBy: source });
+      addEvent(tx, ref, { type: "withdrawal", source, code: "withdrawal_refunded", providerRef: payment.id }, now);
     }
     return { kind: "updated", from: order.paymentStatus, to: status, needsReview };
   });

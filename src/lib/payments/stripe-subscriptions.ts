@@ -1,4 +1,4 @@
-import { CARD_ONLY, StripeError, encodeForm, isCardOnly, isStripeCheckoutUrl, sessionPaymentMethodTypes, type StripeCall } from "./stripe-client";
+import { CARD_ONLY, StripeError, encodeForm, isCardOnly, isPaymentIntentId, isStripeCheckoutUrl, sessionPaymentMethodTypes, type StripeCall } from "./stripe-client";
 
 /**
  * Stripe Billing for the Mail Club: a monthly subscription started on the
@@ -37,6 +37,9 @@ export type SubscriptionView = {
 };
 
 export type InvoiceView = { id: string; subscriptionId: string | null; paid: boolean; amountPaidCents: number; paidAt: number | null; livemode: boolean };
+
+/** A refund on a Mail Club payment: the invoice it paid and what the charge has given back so far. */
+export type InvoiceRefund = { invoiceId: string; refundedCents: number; livemode: boolean };
 
 export type SubscriptionCheckout = { id: string; url: string };
 export type SubscriptionCheckoutResult = { id: string; uid: string | null; subscriptionId: string | null; complete: boolean };
@@ -142,6 +145,8 @@ export type SubscriptionClient = {
   getSubscriptionCheckout(sessionId: string): Promise<SubscriptionCheckoutResult>;
   getSubscription(id: string): Promise<SubscriptionView>;
   getInvoice(id: string): Promise<InvoiceView>;
+  /** The invoice a payment intent paid, with the refunded amount re-read at Stripe; null when it paid no invoice. */
+  getInvoiceRefund(paymentIntentId: string): Promise<InvoiceRefund | null>;
   /** No further payment; the period already paid runs to its end. */
   cancelAtPeriodEnd(id: string, idempotencyKey: string): Promise<SubscriptionView>;
   /** Stops the subscription at once (withdrawal): no further invoice. The refund is made apart, in Stripe. */
@@ -214,6 +219,16 @@ export function createSubscriptionClient(call: StripeCall): SubscriptionClient {
     async getInvoice(id) {
       if (!isInvoiceId(id)) throw new StripeError("not_found", null);
       return parseInvoice(await call(`/invoices/${id}`));
+    },
+    async getInvoiceRefund(paymentIntentId) {
+      if (!isPaymentIntentId(paymentIntentId)) return null;
+      // Newer API versions no longer carry the invoice on the charge: it is found through invoice_payments.
+      const list = obj(await call(`/invoice_payments?payment[type]=payment_intent&payment[payment_intent]=${paymentIntentId}&limit=1`));
+      const invoiceId = idOf(Array.isArray(list?.data) ? obj(list.data[0])?.invoice : null);
+      if (!isInvoiceId(invoiceId)) return null;
+      const pi = obj(await call(`/payment_intents/${paymentIntentId}?expand[]=latest_charge`));
+      if (!pi || pi.id !== paymentIntentId) throw new StripeError("bad_response", null);
+      return { invoiceId, refundedCents: int(obj(pi.latest_charge)?.amount_refunded) ?? 0, livemode: pi.livemode === true };
     },
     async cancelAtPeriodEnd(id, idempotencyKey) {
       if (!isSubscriptionId(id)) throw new StripeError("not_found", null);

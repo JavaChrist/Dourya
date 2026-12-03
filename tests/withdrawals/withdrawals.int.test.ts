@@ -135,6 +135,40 @@ describe("order withdrawal", () => {
   });
 });
 
+describe("order withdrawal settled by the Stripe refund", () => {
+  const refunded = (id: string, refundedCents: number) =>
+    applyPaymentState(id, { id: "cs_test_w1", status: "paid", amountCents: 2200, currency: "eur", refundedCents, orderId: id }, "stripe_webhook", T1);
+
+  it("an open withdrawal moves to « refunded » with the refund, once, and the order may ship again", async () => {
+    const id = await paidOrder();
+    await setFulfilmentStatus(id, "ready", { adminUid: "admin_1" }, T1);
+    await submitOrderWithdrawal({ orderId: id, who: { uid: "user_a" }, name: "Client Test", lineIndexes: ["0"], now: T1 });
+    expect(await refunded(id, 1000)).toMatchObject({ kind: "updated" });
+    expect(await getWithdrawal("order", id)).toMatchObject({ status: "refunded", handledAt: T1.toISOString() });
+    expect((await adminDb().collection("withdrawals").doc(`order_${id}`).get()).get("handledBy")).toBe("stripe_webhook");
+    // Stripe resends the event: nothing more.
+    expect(await refunded(id, 1000)).toEqual({ kind: "unchanged" });
+    const events = (await listOrderEvents(id)).filter((e) => e.type === "withdrawal");
+    expect(events.map((e) => [e.code, e.source])).toEqual(expect.arrayContaining([["withdrawal_refunded", "stripe_webhook"]]));
+    expect(events.filter((e) => e.code === "withdrawal_refunded")).toHaveLength(1);
+    expect(await setFulfilmentStatus(id, "shipped", { adminUid: "admin_1" }, T1)).toMatchObject({ kind: "updated", to: "shipped" });
+  });
+
+  it("a withdrawal already handled by the admin is left as it is", async () => {
+    const id = await paidOrder();
+    await submitOrderWithdrawal({ orderId: id, who: { uid: "user_a" }, name: "Client Test", lineIndexes: ["0"], now: T1 });
+    expect(await setWithdrawalStatus(`order_${id}`, "closed", "admin_1", T1)).toBe(true);
+    await refunded(id, 1000);
+    expect(await getWithdrawal("order", id)).toMatchObject({ status: "closed" });
+  });
+
+  it("a refund without withdrawal creates none", async () => {
+    const id = await paidOrder();
+    expect(await refunded(id, 2200)).toMatchObject({ kind: "updated", to: "refunded" });
+    expect(await getWithdrawal("order", id)).toBeNull();
+  });
+});
+
 describe("order withdrawal stops the shipping", () => {
   it("refuses « shipped » while the withdrawal is open, allows it once handled", async () => {
     const id = await paidOrder();

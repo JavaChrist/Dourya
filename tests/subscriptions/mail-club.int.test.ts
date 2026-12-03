@@ -4,7 +4,8 @@ import { handleStripeWebhook } from "@/lib/checkout/service";
 import { adminDb } from "@/lib/firebase/admin-db";
 import type { StripeAccess } from "@/lib/payments/stripe";
 import { StripeError, type StripeClient } from "@/lib/payments/stripe-client";
-import type { CreateCustomerInput, CreateSubscriptionCheckoutInput, InvoiceView, SubscriptionClient, SubscriptionView } from "@/lib/payments/stripe-subscriptions";
+import type { CreateCustomerInput, CreateSubscriptionCheckoutInput, InvoiceRefund, InvoiceView, SubscriptionClient, SubscriptionView } from "@/lib/payments/stripe-subscriptions";
+import { createMailClubWithdrawal, getWithdrawal, setWithdrawalStatus } from "@/lib/withdrawals/repository";
 import { getUserSubscription, listDeliveries, listUserDeliveries, markDeliverySent } from "@/lib/subscriptions/repository";
 import { cancelMailClub, confirmMailClubReturn, handleSubscriptionEvent, startMailClub } from "@/lib/subscriptions/service";
 import { mailClubSwitch } from "@/lib/subscriptions/switch";
@@ -46,6 +47,8 @@ function fakeBilling() {
   const created: CreateSubscriptionCheckoutInput[] = [];
   const customers: CreateCustomerInput[] = [];
   const customerIds = new Map<string, string>();
+  /** Payment intent -> the invoice it paid and what was refunded (charge.refunded). */
+  const refunds = new Map<string, InvoiceRefund>();
   const notFound = () => new StripeError("not_found", 404);
   const client: SubscriptionClient = {
     async createCustomer(input) {
@@ -75,6 +78,10 @@ function fakeBilling() {
       if (!i) throw notFound();
       return { ...i };
     },
+    async getInvoiceRefund(paymentIntentId) {
+      const r = refunds.get(paymentIntentId);
+      return r ? { ...r } : null;
+    },
     async cancelAtPeriodEnd(id) {
       const s = subs.get(id);
       if (!s) throw notFound();
@@ -88,8 +95,10 @@ function fakeBilling() {
       return { ...s };
     },
   };
-  const access: StripeAccess = { client: {} as StripeClient, mode: "test", subscriptions: client };
-  return { client, access, subs, invoices, sessions, created, customers };
+  // A Mail Club payment has no Checkout Session behind its PaymentIntent.
+  const checkout = { findSessionIdByPaymentIntent: async () => null } as unknown as StripeClient;
+  const access: StripeAccess = { client: checkout, mode: "test", subscriptions: client };
+  return { client, access, subs, invoices, sessions, created, customers, refunds };
 }
 
 describe("Mail Club webhook", () => {
@@ -371,5 +380,69 @@ describe("Mail Club delivery address, validated before payment", () => {
     b.subs.set("sub_a", sub({ shipping: null }));
     await handleSubscriptionEvent(subEvent("customer.subscription.updated", "sub_a"), b.client, T0);
     expect((await getUserSubscription("user_a"))?.shipping).toEqual(overseas);
+  });
+});
+
+describe("Mail Club withdrawal settled by the Stripe refund", () => {
+  const SECRET = `whsec_${"r".repeat(24)}`;
+  const refundEvent = (paymentIntent: string, livemode = false) => {
+    const raw = JSON.stringify({ id: "evt_test", type: "charge.refunded", livemode, data: { object: { id: "ch_test", payment_intent: paymentIntent } } });
+    const t = Math.floor(T0.getTime() / 1000);
+    return { raw, sig: `t=${t},v1=${createHmac("sha256", SECRET).update(`${t}.${raw}`).digest("hex")}` };
+  };
+  const withdraw = () =>
+    createMailClubWithdrawal({ subscriptionId: "sub_a", uid: "user_a", name: "Client Test", email: "client@example.test", subscriptionCreatedAt: null, livemode: false, now: T0 });
+  const setup = () => {
+    const b = fakeBilling();
+    b.invoices.set("in_r", inv({ id: "in_r" }));
+    b.refunds.set("pi_mc1", { invoiceId: "in_r", refundedCents: 1195, livemode: false });
+    return b;
+  };
+  const send = (b: ReturnType<typeof fakeBilling>, pi = "pi_mc1", livemode = false) => {
+    const e = refundEvent(pi, livemode);
+    return handleStripeWebhook(e.raw, e.sig, b.access, SECRET, T0);
+  };
+
+  it("finds the subscription through the invoice and marks the open withdrawal « refunded », once", async () => {
+    const b = setup();
+    await withdraw();
+    expect(await send(b)).toBe(200);
+    expect(await getWithdrawal("mail_club", "sub_a")).toMatchObject({ status: "refunded", handledAt: T0.toISOString() });
+    expect((await adminDb().collection("withdrawals").doc("mail_club_sub_a").get()).get("handledBy")).toBe("stripe_webhook");
+    // Resent, or closed later by the admin: never moved back.
+    expect(await send(b)).toBe(200);
+    expect(await setWithdrawalStatus("mail_club_sub_a", "closed", "admin_1", T0)).toBe(true);
+    expect(await send(b)).toBe(200);
+    expect(await getWithdrawal("mail_club", "sub_a")).toMatchObject({ status: "closed" });
+  });
+
+  it("changes nothing without a refund, without a withdrawal, or for another payment", async () => {
+    const b = setup();
+    expect(await send(b)).toBe(200);
+    expect(await getWithdrawal("mail_club", "sub_a")).toBeNull();
+    await withdraw();
+    b.refunds.set("pi_mc1", { invoiceId: "in_r", refundedCents: 0, livemode: false });
+    expect(await send(b)).toBe(200);
+    expect(await send(b, "pi_other")).toBe(200);
+    expect(await getWithdrawal("mail_club", "sub_a")).toMatchObject({ status: "received" });
+  });
+
+  it("a refund of the other Stripe mode is ignored", async () => {
+    const b = setup();
+    await withdraw();
+    expect(await send(b, "pi_mc1", true)).toBe(200);
+    b.refunds.set("pi_mc1", { invoiceId: "in_r", refundedCents: 1195, livemode: true });
+    expect(await send(b)).toBe(200);
+    expect(await getWithdrawal("mail_club", "sub_a")).toMatchObject({ status: "received" });
+  });
+
+  it("asks Stripe to retry when Stripe cannot be reached", async () => {
+    const b = setup();
+    await withdraw();
+    b.client.getInvoiceRefund = async () => {
+      throw new StripeError("network", null);
+    };
+    expect(await send(b)).toBe(500);
+    expect(await getWithdrawal("mail_club", "sub_a")).toMatchObject({ status: "received" });
   });
 });
