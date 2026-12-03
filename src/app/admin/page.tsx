@@ -35,6 +35,48 @@ async function AdminContent() {
       </div>
 
       <div className="mt-8 space-y-6">
+        <Card title="Accueil">
+          <p className="text-ink-muted">Les deux carrousels de la page d&apos;accueil : « À la une » (vers les rubriques) et « Sélection » (vers les produits), avec leurs photos et leur ordre.</p>
+          <Link href="/admin/accueil" className={`${secondaryButton} mt-4`}>
+            Composer l&apos;accueil
+          </Link>
+        </Card>
+
+        <Card title="Catalogue">
+          <p className="text-ink-muted">Rubriques, fiches produits et photos. Les nouvelles rubriques visibles apparaissent dans la boutique ; une fiche n&apos;y apparaît qu&apos;une fois complète et publiée.</p>
+          <Link href="/admin/catalogue" className={`${secondaryButton} mt-4`}>
+            Ouvrir le catalogue
+          </Link>
+        </Card>
+
+        <Card title="Mail Club">
+          <p className="text-ink-muted">Pack du mois, packs payés à envoyer et abonnés. Les paiements et résiliations sont gérés par Stripe.</p>
+          <Link href="/admin/mail-club" className={`${secondaryButton} mt-4`}>
+            Ouvrir le Mail Club
+          </Link>
+        </Card>
+
+        <Card title="Commandes">
+          <p className="text-ink-muted">Commandes payées à fabriquer, préparer et expédier (numéro de suivi), statut des e-mails envoyés au client.</p>
+          <Link href="/admin/commandes" className={`${secondaryButton} mt-4`}>
+            Ouvrir les commandes
+          </Link>
+        </Card>
+
+        <Card title="Expédition">
+          <p className="text-ink-muted">Frais de port forfaitaires par commande.</p>
+          <Link href="/admin/expedition" className={`${secondaryButton} mt-4`}>
+            Régler l&apos;expédition
+          </Link>
+        </Card>
+
+        <Card title="Rétractations">
+          <p className="text-ink-muted">Demandes de rétractation reçues en ligne (commandes et Mail Club) : délai, articles, remboursement à faire dans Stripe.</p>
+          <Link href="/admin/retractations" className={`${secondaryButton} mt-4`}>
+            Ouvrir les rétractations
+          </Link>
+        </Card>
+
         <Card title={`Demandes RGPD en attente (${pending.length})`}>
           {pending.length === 0 ? (
             <p className="text-ink-muted">Aucune demande en attente.</p>
@@ -71,48 +113,6 @@ async function AdminContent() {
           <p className="text-ink-muted">Contrôle avant l&apos;ouverture de la vente : clés, e-mails, TVA, expédition, produits. Lecture seule, aucune clé affichée.</p>
           <Link href="/admin/pret-a-ouvrir" className={`${secondaryButton} mt-4`}>
             Voir le contrôle
-          </Link>
-        </Card>
-
-        <Card title="Expédition">
-          <p className="text-ink-muted">Frais de port forfaitaires par commande.</p>
-          <Link href="/admin/expedition" className={`${secondaryButton} mt-4`}>
-            Régler l&apos;expédition
-          </Link>
-        </Card>
-
-        <Card title="Commandes">
-          <p className="text-ink-muted">Commandes payées à fabriquer, préparer et expédier (numéro de suivi), statut des e-mails envoyés au client.</p>
-          <Link href="/admin/commandes" className={`${secondaryButton} mt-4`}>
-            Ouvrir les commandes
-          </Link>
-        </Card>
-
-        <Card title="Accueil">
-          <p className="text-ink-muted">Les deux carrousels de la page d&apos;accueil : « À la une » (vers les rubriques) et « Sélection » (vers les produits), avec leurs photos et leur ordre.</p>
-          <Link href="/admin/accueil" className={`${secondaryButton} mt-4`}>
-            Composer l&apos;accueil
-          </Link>
-        </Card>
-
-        <Card title="Catalogue">
-          <p className="text-ink-muted">Rubriques, fiches produits et photos. Les nouvelles rubriques visibles apparaissent dans la boutique ; une fiche n&apos;y apparaît qu&apos;une fois complète et publiée. La vente reste fermée.</p>
-          <Link href="/admin/catalogue" className={`${secondaryButton} mt-4`}>
-            Ouvrir le catalogue
-          </Link>
-        </Card>
-
-        <Card title="Mail Club">
-          <p className="text-ink-muted">Pack du mois, packs payés à envoyer et abonnés. Les paiements et résiliations sont gérés par Stripe.</p>
-          <Link href="/admin/mail-club" className={`${secondaryButton} mt-4`}>
-            Ouvrir le Mail Club
-          </Link>
-        </Card>
-
-        <Card title="Rétractations">
-          <p className="text-ink-muted">Demandes de rétractation reçues en ligne (commandes et Mail Club) : délai, articles, remboursement à faire dans Stripe.</p>
-          <Link href="/admin/retractations" className={`${secondaryButton} mt-4`}>
-            Ouvrir les rétractations
           </Link>
         </Card>
       </div>
