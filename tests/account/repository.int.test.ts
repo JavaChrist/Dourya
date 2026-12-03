@@ -57,6 +57,18 @@ describe("orders: a customer sees only her own", () => {
     expect(data.mailClub.packs).toEqual([expect.objectContaining({ id: "in_alice", subscriptionId: "sub_alice", shipping })]);
     expect(JSON.stringify(data)).not.toContain("bob");
   });
+
+  it("the export carries the whole Mail Club history, beyond the account page limits", async () => {
+    const db = adminDb();
+    const batch = db.batch();
+    for (let i = 0; i < 25; i++) batch.set(db.collection("subscriptions").doc(`sub_${i}`), { uid: "alice", status: "canceled", livemode: false });
+    for (let i = 0; i < 105; i++) batch.set(db.collection("mailClubDeliveries").doc(`in_${i}`), { uid: "alice", subscriptionId: "sub_0", amountCents: 1195, status: "sent", livemode: false });
+    await batch.commit();
+
+    const data = await exportUserData("alice", "alice@example.test");
+    expect(data.mailClub.subscriptions).toHaveLength(25);
+    expect(data.mailClub.packs).toHaveLength(105);
+  });
 });
 
 describe("addresses", () => {

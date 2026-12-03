@@ -218,8 +218,8 @@ export async function exportUserData(uid: string, email: string) {
     listAddresses(uid),
     adminDb().collection("orders").where("customerUid", "==", uid).get(),
     listOwnDataRequests(uid),
-    listUserSubscriptions(uid),
-    listUserDeliveries(uid),
+    listUserSubscriptions(uid, null),
+    listUserDeliveries(uid, null),
   ]);
   return {
     exportedAt: new Date().toISOString(),
