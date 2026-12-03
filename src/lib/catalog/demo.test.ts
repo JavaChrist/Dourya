@@ -34,13 +34,15 @@ describe("homeContent", () => {
     expect(home.mailClub.enabled).toBe(true);
   });
 
-  it("removes demo slides, messages and the demo Mail Club text on dourya.fr", () => {
+  it("removes demo slides and messages on dourya.fr, keeps the real Mail Club card", () => {
     const home = homeContent(false, everything);
     for (const list of [home.heroCarousel.slides, home.manualCarousel.slides, home.promoBanner.messages]) {
       expect(list.some((i) => i.isDemo)).toBe(false);
     }
     expect(home.manualCarousel.slides.some((s) => s.link?.href.startsWith("/produits/demo-"))).toBe(false);
-    expect(home.mailClub.enabled).toBe(false);
+    expect(home.mailClub.enabled).toBe(true);
+    expect(home.mailClub.isDemo).toBe(false);
+    expect(home.mailClub.description).toMatch(/11,95\s€ livraison incluse/);
   });
 
   it("shows on dourya.fr only the slides whose category or product is on sale", () => {

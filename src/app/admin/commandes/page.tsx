@@ -9,6 +9,9 @@ import { orderNotificationStatuses, type NotificationStatus } from "@/lib/notifi
 import { listRecentOrders } from "@/lib/orders/repository";
 import { canFulfil } from "@/lib/orders/transitions";
 import type { FulfilmentStatus, OrderRecord, PaymentStatus } from "@/lib/orders/types";
+import { ORDER_SHIPPING_BLOCKED_REASON, orderShippingBlocked } from "@/lib/withdrawals/blocking";
+import type { WithdrawalStatus } from "@/lib/withdrawals/eligibility";
+import { listWithdrawals } from "@/lib/withdrawals/repository";
 
 export const metadata: Metadata = { title: "Commandes" };
 
@@ -32,6 +35,8 @@ const FULFILMENT_LABEL: Record<FulfilmentStatus, string> = {
   returned: "Retournée",
 };
 
+const WITHDRAWAL_LABEL: Record<WithdrawalStatus, string> = { received: "Rétractation reçue", refunded: "Rétractation remboursée", closed: "Rétractation clôturée" };
+
 const EMAIL_LABEL: Record<NotificationStatus, string> = { pending: "en cours", sent: "envoyé", failed: "échec", disabled: "désactivé" };
 
 type Emails = Awaited<ReturnType<typeof orderNotificationStatuses>>;
@@ -46,7 +51,8 @@ const TO_HANDLE: readonly (FulfilmentStatus | null)[] = ["to_produce", "preparin
 const isToHandle = (o: OrderRecord) => canFulfil(o.paymentStatus) && TO_HANDLE.includes(o.fulfilmentStatus);
 const isInTransit = (o: OrderRecord) => o.fulfilmentStatus === "shipped";
 
-function OrderItem({ o, emails }: { o: OrderRecord; emails: Emails }) {
+function OrderItem({ o, emails, withdrawal }: { o: OrderRecord; emails: Emails; withdrawal: WithdrawalStatus | null }) {
+  const blocked = orderShippingBlocked(withdrawal) && o.fulfilmentStatus !== "shipped" && o.fulfilmentStatus !== "delivered";
   const a = o.shippingAddress;
   const emailParts = (
     [
@@ -62,6 +68,7 @@ function OrderItem({ o, emails }: { o: OrderRecord; emails: Emails }) {
       <div className="flex flex-wrap items-center gap-2">
         {o.fulfilmentStatus && <Badge tone={isToHandle(o) ? "strong" : "muted"}>{FULFILMENT_LABEL[o.fulfilmentStatus]}</Badge>}
         <Badge>{PAYMENT_LABEL[o.paymentStatus]}</Badge>
+        {withdrawal && <Badge tone={withdrawal === "received" ? "strong" : "muted"}>{WITHDRAWAL_LABEL[withdrawal]}</Badge>}
         {o.needsReview && <Badge tone="strong">À vérifier</Badge>}
         {emails.confirmed === "failed" || emails.shipped === "failed" || emails.refunded === "failed" ? <Badge tone="strong">E-mail en échec</Badge> : null}
         <span className="font-semibold text-ink">Commande n° {o.id}</span>
@@ -91,22 +98,24 @@ function OrderItem({ o, emails }: { o: OrderRecord; emails: Emails }) {
         {emailParts.length > 0 ? ` · e-mails : ${emailParts.join(", ")}` : ""}
       </p>
       {o.needsReview && <p className="text-sm font-semibold text-ink">Point à vérifier : {o.needsReview}</p>}
+      {blocked && <p className="text-sm font-bold text-pink-strong">{ORDER_SHIPPING_BLOCKED_REASON}</p>}
       <OrderFulfilmentControls
         id={o.id}
         status={o.fulfilmentStatus}
         canFulfil={canFulfil(o.paymentStatus)}
         tracked={o.shipping.service === "tracked"}
         hasTracking={Boolean(o.tracking?.number)}
+        shippingBlocked={blocked}
       />
     </li>
   );
 }
 
-function OrderList({ orders, emails }: { orders: OrderRecord[]; emails: Map<string, Emails> }) {
+function OrderList({ orders, emails, withdrawals }: { orders: OrderRecord[]; emails: Map<string, Emails>; withdrawals: Map<string, WithdrawalStatus> }) {
   return (
     <ul className="mt-2 divide-y divide-secondary/30">
       {orders.map((o) => (
-        <OrderItem key={o.id} o={o} emails={emails.get(o.id) ?? {}} />
+        <OrderItem key={o.id} o={o} emails={emails.get(o.id) ?? {}} withdrawal={withdrawals.get(o.id) ?? null} />
       ))}
     </ul>
   );
@@ -116,7 +125,12 @@ async function OrdersAdmin() {
   await requireAdmin();
   // Orders never paid (abandoned checkouts) are not shown.
   const orders = (await listRecentOrders()).filter((o) => o.fulfilmentStatus !== null || o.needsReview);
-  const emails = new Map(await Promise.all(orders.map(async (o) => [o.id, await orderNotificationStatuses(o.id)] as const)));
+  const [emailList, allWithdrawals] = await Promise.all([
+    Promise.all(orders.map(async (o) => [o.id, await orderNotificationStatuses(o.id)] as const)),
+    listWithdrawals(),
+  ]);
+  const emails = new Map(emailList);
+  const withdrawals = new Map(allWithdrawals.filter((w) => w.kind === "order").map((w) => [w.ref, w.status]));
   const toHandle = orders.filter(isToHandle);
   const inTransit = orders.filter((o) => !isToHandle(o) && isInTransit(o));
   const others = orders.filter((o) => !isToHandle(o) && !isInTransit(o));
@@ -129,14 +143,14 @@ async function OrdersAdmin() {
             Commandes payées à fabriquer, préparer ou expédier. Le client reçoit un e-mail à l&apos;expédition (une seule fois). Les remboursements se font dans Stripe ;
             le client en est informé automatiquement.
           </p>
-          {toHandle.length === 0 ? <p className="mt-4 text-ink-muted">Aucune commande à traiter.</p> : <OrderList orders={toHandle} emails={emails} />}
+          {toHandle.length === 0 ? <p className="mt-4 text-ink-muted">Aucune commande à traiter.</p> : <OrderList orders={toHandle} emails={emails} withdrawals={withdrawals} />}
         </Card>
         <Card title={`En route (${inTransit.length})`}>
-          {inTransit.length === 0 ? <p className="text-ink-muted">Aucune commande en route.</p> : <OrderList orders={inTransit} emails={emails} />}
+          {inTransit.length === 0 ? <p className="text-ink-muted">Aucune commande en route.</p> : <OrderList orders={inTransit} emails={emails} withdrawals={withdrawals} />}
         </Card>
         {others.length > 0 && (
           <Card title={`Autres commandes (${others.length})`}>
-            <OrderList orders={others} emails={emails} />
+            <OrderList orders={others} emails={emails} withdrawals={withdrawals} />
           </Card>
         )}
       </div>

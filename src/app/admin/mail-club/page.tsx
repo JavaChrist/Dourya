@@ -13,7 +13,8 @@ import { formatPrice } from "@/lib/format";
 import { LIVE_STATUSES } from "@/lib/payments/stripe-subscriptions";
 import { packMonthLabel, splitPublished } from "@/lib/subscriptions/packs";
 import { listPacks } from "@/lib/subscriptions/packs-repository";
-import { listDeliveries, listSubscriptions } from "@/lib/subscriptions/repository";
+import { listDeliveries, listSubscriptions, type Delivery } from "@/lib/subscriptions/repository";
+import { PACK_STATE_LABEL, packState } from "@/lib/withdrawals/blocking";
 import { getWithdrawal } from "@/lib/withdrawals/repository";
 
 export const metadata: Metadata = { title: "Mail Club" };
@@ -68,10 +69,14 @@ async function MailClubAdmin() {
   await requireAdmin();
   const [allToSend, allSubs] = await Promise.all([listDeliveries("to_send"), listSubscriptions()]);
   // TEST data (Stripe test mode) is kept apart: never posted, never counted.
-  const toSend = allToSend.filter((d) => !d.test);
-  // A subscriber who withdrew: the pack stays in the list (the decision is DOURYA's) but is flagged.
-  const subIds = [...new Set(toSend.map((d) => d.subscriptionId))];
+  const unsent = allToSend.filter((d) => !d.test);
+  // A subscriber who withdrew: the pack is never posted. It leaves "Packs à envoyer" for its own
+  // list, with the withdrawal's state (pending refund, refunded, closed); the pack itself is not rewritten.
+  const subIds = [...new Set(unsent.map((d) => d.subscriptionId))];
   const withdrawals = new Map((await Promise.all(subIds.map(async (id) => [id, await getWithdrawal("mail_club", id)] as const))).filter(([, w]) => w !== null));
+  const stateOf = (d: Delivery) => packState(d.status, withdrawals.get(d.subscriptionId)?.status ?? null);
+  const toSend = unsent.filter((d) => stateOf(d) === "to_send");
+  const withdrawn = unsent.filter((d) => stateOf(d) !== "to_send");
   const live = allSubs.filter((s) => !s.test && LIVE_STATUSES.includes(s.status));
   const cancelling = live.filter((s) => s.cancelAtPeriodEnd).length;
   const testSubs = allSubs.filter((s) => s.test);
@@ -112,15 +117,6 @@ async function MailClubAdmin() {
                         L&apos;adresse a été modifiée chez Stripe après la souscription : l&apos;adresse affichée est celle validée sur dourya.fr. Vérifier avec l&apos;abonné avant l&apos;envoi.
                       </p>
                     ) : null}
-                    {withdrawals.has(d.subscriptionId) ? (
-                      <p className="text-sm font-bold text-pink-strong">
-                        Abonné rétracté le {formatDate(withdrawals.get(d.subscriptionId)!.receivedAt)} : ne pas expédier avant d&apos;avoir traité la{" "}
-                        <Link href="/admin/retractations" className="underline">
-                          rétractation
-                        </Link>
-                        .
-                      </p>
-                    ) : null}
                     {d.shipping ? null : (
                       <p className="text-sm font-bold text-pink-strong">Adresse manquante : voir l&apos;abonnement dans Stripe.</p>
                     )}
@@ -131,6 +127,40 @@ async function MailClubAdmin() {
             </ul>
           )}
         </Card>
+
+        {withdrawn.length > 0 && (
+          <Card title={`Rétractations (${withdrawn.length})`}>
+            <p className="text-ink">
+              Packs d&apos;abonnés rétractés : ils ne doivent pas être envoyés. Le remboursement se fait dans Stripe, puis se marque dans{" "}
+              <Link href="/admin/retractations" className="underline">
+                Rétractations
+              </Link>
+              .
+            </p>
+            <ul className="mt-3 divide-y divide-secondary/30">
+              {withdrawn.map((d) => {
+                const state = stateOf(d);
+                return (
+                  <li key={d.id} className="flex flex-wrap items-start justify-between gap-3 py-3">
+                    <div className="text-ink">
+                      <p className="font-semibold">
+                        Payé le {formatDate(d.paidAt)} · {formatPrice(d.amountCents)}
+                      </p>
+                      <p className="text-sm text-ink-muted">
+                        {d.shipping ? `${d.shipping.name}, ${d.shipping.city} · ` : ""}rétracté le {formatDate(withdrawals.get(d.subscriptionId)?.receivedAt ?? null)}
+                      </p>
+                    </div>
+                    <span
+                      className={`rounded px-2 py-1 text-sm font-bold ${state === "withdrawn_pending" ? "bg-pink-strong/10 text-pink-strong" : "bg-secondary/30 text-ink"}`}
+                    >
+                      {PACK_STATE_LABEL[state]}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          </Card>
+        )}
 
         <Card title="Abonnés">
           <p className="text-ink">

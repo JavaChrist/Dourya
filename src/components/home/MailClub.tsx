@@ -23,7 +23,7 @@ export function MailClub({ config }: { config: MailClubConfig }) {
           ) : (
             <div
               role="img"
-              aria-label="Visuel de démonstration du Mail Club"
+              aria-label="Illustration du Mail Club : une enveloppe"
               className="section-bg-grid absolute inset-0 flex items-center justify-center"
             >
               <span className="flex size-24 items-center justify-center rounded-full bg-white shadow-lg">

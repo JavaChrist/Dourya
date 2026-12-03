@@ -108,8 +108,8 @@ describe("Mail Club webhook", () => {
     expect(packs).toHaveLength(1);
     expect(packs[0]).toMatchObject({ id: "in_1", amountCents: 1195, status: "to_send", shipping, test: false });
 
-    expect(await markDeliverySent("in_1", "admin_1", T0)).toBe(true);
-    expect(await markDeliverySent("in_1", "admin_1", T0)).toBe(false);
+    expect(await markDeliverySent("in_1", "admin_1", T0)).toBe("sent");
+    expect(await markDeliverySent("in_1", "admin_1", T0)).toBe("not_found");
     expect(await listDeliveries("to_send")).toHaveLength(0);
   });
 
@@ -180,7 +180,7 @@ describe("Mail Club webhook", () => {
     expect(pack).toMatchObject({ id: "in_1", test: true });
     expect((await adminDb().collection("mailClubDeliveries").doc("in_1").get()).get("livemode")).toBe(false);
     // The admin cannot mark a TEST pack as posted.
-    expect(await markDeliverySent("in_1", "admin_1", T0)).toBe(false);
+    expect(await markDeliverySent("in_1", "admin_1", T0)).toBe("not_found");
   });
 
   it("a TEST event never writes or changes real data", async () => {

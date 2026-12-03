@@ -156,7 +156,9 @@ export async function markDeliverySentAction(_prev: FormState, formData: FormDat
   const id = formData.get("id");
   if (typeof id !== "string" || !/^in_[A-Za-z0-9]{1,100}$/.test(id)) return { status: "error", message: "Envoi introuvable." };
   try {
-    if (!(await markDeliverySent(id, admin.uid, new Date()))) return { status: "error", message: "Envoi introuvable ou déjà marqué." };
+    const result = await markDeliverySent(id, admin.uid, new Date());
+    if (result === "withdrawn") return { status: "error", message: "Abonné rétracté : ce pack ne doit pas être envoyé." };
+    if (result !== "sent") return { status: "error", message: "Envoi introuvable ou déjà marqué." };
   } catch (error) {
     logEvent("mail_club_delivery_error", { code: errorCode(error) });
     return { status: "error", message: "L'enregistrement n'a pas abouti." };

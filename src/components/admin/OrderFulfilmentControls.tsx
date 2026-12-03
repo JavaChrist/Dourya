@@ -87,7 +87,22 @@ function ShipForm({ id, tracked }: { id: string; tracked: boolean }) {
 }
 
 /** Next fulfilment moves allowed for an order (same rules as nextFulfilmentStatus on the server). */
-export function OrderFulfilmentControls({ id, status, canFulfil, tracked, hasTracking }: { id: string; status: FulfilmentStatus | null; canFulfil: boolean; tracked: boolean; hasTracking: boolean }) {
+export function OrderFulfilmentControls({
+  id,
+  status,
+  canFulfil,
+  tracked,
+  hasTracking,
+  shippingBlocked = false,
+}: {
+  id: string;
+  status: FulfilmentStatus | null;
+  canFulfil: boolean;
+  tracked: boolean;
+  hasTracking: boolean;
+  /** Open withdrawal: no "shipped" form (the server refuses it as well). */
+  shippingBlocked?: boolean;
+}) {
   if (status === null || status === "returned") return null;
   const returned = (
     <MoveButton
@@ -104,7 +119,7 @@ export function OrderFulfilmentControls({ id, status, canFulfil, tracked, hasTra
       {status === "preparing" && <MoveButton id={id} to="ready" label="Prête à expédier" />}
       {status === "ready" && (
         <>
-          <ShipForm id={id} tracked={tracked} />
+          {!shippingBlocked && <ShipForm id={id} tracked={tracked} />}
           <MoveButton id={id} to="preparing" label="Revenir en préparation" />
         </>
       )}
