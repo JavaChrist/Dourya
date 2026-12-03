@@ -167,6 +167,22 @@ export async function listWithdrawals(): Promise<WithdrawalRecord[]> {
   return snap.docs.map((d) => toRecord(d.id, d.data()));
 }
 
+/**
+ * A refund seen at Stripe (webhook) settles an open withdrawal: received -> refunded,
+ * without an admin click. A withdrawal already refunded or closed is left as it is.
+ */
+export async function settleWithdrawalRefund(kind: WithdrawalKind, ref: string, source: "stripe_webhook", now: Date): Promise<"refunded" | "unchanged" | "none"> {
+  if (!isOrderRef(ref)) return "none";
+  return db().runTransaction(async (tx) => {
+    const docRef = withdrawals().doc(withdrawalDocId(kind, ref));
+    const snap = await tx.get(docRef);
+    if (!snap.exists) return "none" as const;
+    if (snap.get("status") !== "received") return "unchanged" as const;
+    tx.update(docRef, { status: "refunded" satisfies WithdrawalStatus, handledAt: Timestamp.fromDate(now), handledBy: source });
+    return "refunded" as const;
+  });
+}
+
 /** Admin move (received -> refunded | closed, refunded -> closed). The refund itself is made in Stripe. */
 export async function setWithdrawalStatus(id: string, to: WithdrawalStatus, adminUid: string, now: Date): Promise<boolean> {
   if (!/^(order|mail_club)_[A-Za-z0-9_-]{1,128}$/.test(id)) return false;

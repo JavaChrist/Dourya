@@ -8,6 +8,7 @@ import { StripeError } from "@/lib/payments/stripe-client";
 import { notifyMailClub } from "@/lib/notifications/service";
 import { LIVE_STATUSES, type ShippingAddress, type SubscriptionClient } from "@/lib/payments/stripe-subscriptions";
 import type { StripeEventRef } from "@/lib/payments/stripe-webhook";
+import { settleWithdrawalRefund } from "@/lib/withdrawals/repository";
 import { getUserSubscription, inDeliveryZone, recordDelivery, saveSubscription, saveValidatedAddress } from "./repository";
 import type { MailClubSwitch } from "./switch";
 
@@ -180,6 +181,39 @@ export async function handleSubscriptionEvent(event: Extract<StripeEventRef, { k
     return 200;
   } catch (error) {
     logStripe("stripe_webhook_subscription_failed", error);
+    if (error instanceof StripeError && error.category === "not_found") return 200;
+    return 500;
+  }
+}
+
+/**
+ * charge.refunded on a Mail Club payment (no Checkout Session behind it): the
+ * invoice and the refunded amount are re-read at Stripe, then the
+ * subscriber's open withdrawal moves to "refunded". Returns the HTTP status,
+ * or null when the payment paid no invoice (not a Mail Club payment).
+ */
+export async function handleMailClubRefund(paymentIntentId: string, livemode: boolean, subs: SubscriptionClient, now: Date): Promise<number | null> {
+  try {
+    const refund = await subs.getInvoiceRefund(paymentIntentId);
+    if (!refund) return null;
+    if (refund.livemode !== livemode) {
+      logEvent("stripe_webhook_ignored", { reason: "mode_mismatch" });
+      return 200;
+    }
+    if (refund.refundedCents <= 0) {
+      logEvent("stripe_webhook_ignored", { reason: "not_refunded" });
+      return 200;
+    }
+    const invoice = await subs.getInvoice(refund.invoiceId);
+    if (!invoice.subscriptionId) {
+      logEvent("stripe_webhook_ignored", { reason: "no_subscription" });
+      return 200;
+    }
+    const result = await settleWithdrawalRefund("mail_club", invoice.subscriptionId, "stripe_webhook", now);
+    logEvent("stripe_webhook_mail_club_refund", { result, test: !refund.livemode });
+    return 200;
+  } catch (error) {
+    logStripe("stripe_webhook_mail_club_refund_failed", error);
     if (error instanceof StripeError && error.category === "not_found") return 200;
     return 500;
   }

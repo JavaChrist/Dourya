@@ -41,7 +41,7 @@ describe("parseStripeEvent", () => {
   });
 
   it("keeps the PaymentIntent of a refund", () => {
-    expect(parseStripeEvent(ev("charge.refunded", { id: "ch_1", payment_intent: "pi_123" }))).toEqual({ kind: "payment_intent", type: "charge.refunded", paymentIntentId: "pi_123" });
+    expect(parseStripeEvent(ev("charge.refunded", { id: "ch_1", payment_intent: "pi_123" }))).toEqual({ kind: "payment_intent", type: "charge.refunded", paymentIntentId: "pi_123", livemode: false });
   });
 
   it("keeps the subscription and invoice ids of Mail Club events", () => {

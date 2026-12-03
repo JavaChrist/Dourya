@@ -47,7 +47,7 @@ export const HANDLED_EVENTS = [
 
 export type StripeEventRef =
   | { kind: "session"; type: string; sessionId: string }
-  | { kind: "payment_intent"; type: string; paymentIntentId: string }
+  | { kind: "payment_intent"; type: string; paymentIntentId: string; livemode: boolean }
   // livemode: the event's mode (false = Stripe test mode), checked against the key and the stored data.
   | { kind: "subscription"; type: string; subscriptionId: string; livemode: boolean }
   | { kind: "invoice"; type: string; invoiceId: string; livemode: boolean }
@@ -72,7 +72,7 @@ export function parseStripeEvent(raw: string): StripeEventRef {
   const object = event?.data?.object;
   if (type === "charge.refunded") {
     const pi = object?.payment_intent;
-    return isPaymentIntentId(pi) ? { kind: "payment_intent", type, paymentIntentId: pi } : { kind: "ignored", type };
+    return isPaymentIntentId(pi) ? { kind: "payment_intent", type, paymentIntentId: pi, livemode } : { kind: "ignored", type };
   }
   if (type.startsWith("customer.subscription.")) {
     return isSubscriptionId(object?.id) ? { kind: "subscription", type, subscriptionId: object.id, livemode } : { kind: "ignored", type };
