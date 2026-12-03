@@ -28,6 +28,12 @@ service cloud.firestore {
         allow read: if isOwner(uid) || isAdmin();
         allow write: if false;
       }
+
+      // Account cart (users/{uid}/cart/current), written by the server only.
+      match /cart/{cartId} {
+        allow read: if isOwner(uid) || isAdmin();
+        allow write: if false;
+      }
     }
 
     // Orders (written by the server in lot 4). A customer reads only her own orders.
@@ -74,6 +80,7 @@ service cloud.firestore {
     // - catalogProducts/{id}: draft product records (photos in Storage catalog-drafts/**).
     // Mail Club (Stripe Billing), server only:
     // - subscriptions/{subscriptionId}: copy of the Stripe subscription (uid, status, address);
+    // - mailClubAddresses/{customerId}: delivery address validated on dourya.fr before payment;
     // - mailClubDeliveries/{invoiceId}: one pack to post per paid invoice;
     // - mailClubPacks/{YYYY-MM}: monthly pack fiches (title, text, photos) entered in the admin.
 

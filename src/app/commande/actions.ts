@@ -38,8 +38,6 @@ const GATE_MESSAGES: Record<GateReason, string> = {
 const SHIPPING_MESSAGES: Record<string, string> = {
   zone_unknown: "La livraison n'est pas proposée vers ce pays.",
   zone_disabled: "La livraison n'est pas encore ouverte vers ce pays.",
-  missing_parcel_data: "La livraison ne peut pas encore être calculée pour un article de votre panier.",
-  no_matching_rate: "Aucun mode de livraison ne convient à ce panier pour le moment.",
   empty_cart: "Votre panier est vide.",
 };
 
@@ -78,7 +76,7 @@ const ERROR_MESSAGES: Record<PlaceOrderErrorCode | "rate_limited", string> = {
 };
 
 export type PlaceOrderActionResult =
-  | { ok: true; url: string }
+  | { ok: true; url: string; orderId: string }
   | { ok: false; message: string; fieldErrors?: FieldErrors; resetAttempt?: boolean; refresh?: boolean };
 
 export async function placeOrderAction(input: {
@@ -109,7 +107,7 @@ export async function placeOrderAction(input: {
   if (result.kind === "redirect") {
     // Only Stripe's hosted page or our own return page.
     const safe = result.url.startsWith(`${origin}/commande/retour?`) || isStripeCheckoutUrl(result.url);
-    return safe ? { ok: true, url: result.url } : { ok: false, message: ERROR_MESSAGES.payment_error };
+    return safe ? { ok: true, url: result.url, orderId: result.orderId } : { ok: false, message: ERROR_MESSAGES.payment_error };
   }
   return {
     ok: false,

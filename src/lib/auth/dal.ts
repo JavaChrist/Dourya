@@ -6,6 +6,7 @@ import { connection } from "next/server";
 import { adminAuth } from "@/lib/firebase/admin-auth";
 import { errorCode, logEvent } from "@/lib/log";
 import { SESSION_COOKIE } from "./config";
+import { signInNext } from "./redirect";
 import { resolveSession, type SessionAuth, type SessionState } from "./session-core";
 import type { SessionUser } from "./roles";
 
@@ -38,9 +39,12 @@ export async function getSessionUser(): Promise<SessionUser | null> {
 export async function requireUser(next = "/mon-compte"): Promise<SessionUser> {
   const state = await getSession();
   if (state.status === "ok") return state.user;
-  const params = new URLSearchParams({ next });
+  const params = new URLSearchParams();
+  const kept = signInNext(next);
+  if (kept) params.set("next", kept);
   if (state.status === "expired") params.set("raison", "session-expiree");
-  redirect(`/connexion?${params}`);
+  const query = params.toString();
+  redirect(query ? `/connexion?${query}` : "/connexion");
 }
 
 /** Admin area: a visitor goes to the admin sign-in; a signed-in customer gets a 404 (the admin is not revealed). */

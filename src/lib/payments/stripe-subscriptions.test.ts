@@ -88,17 +88,16 @@ describe("parseInvoice", () => {
 describe("createSubscriptionClient", () => {
   const input = {
     uid: "user_1",
-    email: "client@example.test",
+    customerId: "cus_abc",
     productName: "Mail Club test",
     priceCents: 1195,
-    shippingCountries: ["FR"],
     successUrl: "https://shop.example.test/mon-compte/abonnement?session={CHECKOUT_SESSION_ID}",
     cancelUrl: "https://shop.example.test/infos/mail-club",
     idempotencyKey: "key-1",
   };
 
   it("creates a monthly subscription session with the uid in the metadata", async () => {
-    const { call, calls } = fakeCall(() => ({ id: "cs_test_abc", url: "https://checkout.stripe.com/c/pay/cs_test_abc" }));
+    const { call, calls } = fakeCall(() => ({ id: "cs_test_abc", url: "https://checkout.stripe.com/c/pay/cs_test_abc", payment_method_types: ["card"] }));
     const session = await createSubscriptionClient(call).createSubscriptionCheckout(input);
     expect(session).toEqual({ id: "cs_test_abc", url: "https://checkout.stripe.com/c/pay/cs_test_abc" });
     expect(calls[0]).toMatchObject({ path: "/checkout/sessions", method: "POST", idempotencyKey: "key-1" });
@@ -108,7 +107,13 @@ describe("createSubscriptionClient", () => {
     expect(body.get("line_items[0][price_data][unit_amount]")).toBe("1195");
     expect(body.get("line_items[0][price_data][currency]")).toBe("eur");
     expect(body.get("line_items[0][price_data][recurring][interval]")).toBe("month");
-    expect(body.get("shipping_address_collection[allowed_countries][0]")).toBe("FR");
+    // The address validated on dourya.fr is carried by the customer: Stripe collects none, no e-mail is sent apart.
+    expect(body.get("customer")).toBe("cus_abc");
+    expect(body.get("customer_email")).toBeNull();
+    expect([...body.keys()].some((k) => k.startsWith("shipping_address_collection"))).toBe(false);
+    expect([...body.keys()].some((k) => k.startsWith("payment_method_types"))).toBe(false);
+    expect(body.getAll("allowed_payment_method_types[0]")).toEqual(["card"]);
+    expect([...body.keys()].filter((k) => k.startsWith("allowed_payment_method_types"))).toHaveLength(1);
     expect(body.get("subscription_data[metadata][uid]")).toBe("user_1");
     expect(body.get("metadata[kind]")).toBe("mail_club");
   });
@@ -117,7 +122,38 @@ describe("createSubscriptionClient", () => {
     const { call } = fakeCall(() => ({ id: "cs_test_abc", url: "https://evil.example/pay" }));
     const client = createSubscriptionClient(call);
     await expect(client.createSubscriptionCheckout({ ...input, uid: "a/b" })).rejects.toThrow(StripeError);
+    await expect(client.createSubscriptionCheckout({ ...input, customerId: "cus_a/b" })).rejects.toThrow(StripeError);
     await expect(client.createSubscriptionCheckout(input)).rejects.toThrow(StripeError);
+  });
+
+  it("refuses a session that would accept anything but the card (Link left on in Stripe)", async () => {
+    for (const types of [["card", "link"], [], undefined]) {
+      const { call } = fakeCall(() => ({ id: "cs_test_abc", url: "https://checkout.stripe.com/c/pay/cs_test_abc", payment_method_types: types }));
+      const error = await createSubscriptionClient(call).createSubscriptionCheckout(input).catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(StripeError);
+      expect((error as StripeError).detail?.code).toBe("payment_methods_not_card_only");
+    }
+  });
+
+  it("creates the customer with the validated delivery address", async () => {
+    const { call, calls } = fakeCall(() => ({ id: "cus_new" }));
+    const shipping = { name: "Client Test", line1: "1 rue Test", postalCode: "20000", city: "Ajaccio", country: "FR" };
+    const created = await createSubscriptionClient(call).createCustomer({ uid: "user_1", email: "client@example.test", shipping, idempotencyKey: "key-c" });
+    expect(created).toEqual({ id: "cus_new" });
+    expect(calls[0]).toMatchObject({ path: "/customers", method: "POST", idempotencyKey: "key-c" });
+    const body = new URLSearchParams(calls[0].body);
+    expect(body.get("email")).toBe("client@example.test");
+    expect(body.get("shipping[name]")).toBe("Client Test");
+    expect(body.get("shipping[address][postal_code]")).toBe("20000");
+    expect(body.get("shipping[address][country]")).toBe("FR");
+    expect(body.get("shipping[address][line2]")).toBeNull();
+    expect(body.get("metadata[uid]")).toBe("user_1");
+  });
+
+  it("refuses a customer reply without a customer id", async () => {
+    const { call } = fakeCall(() => ({ id: "x" }));
+    const shipping = { name: "A", line1: "B", postalCode: "75000", city: "Paris", country: "FR" };
+    await expect(createSubscriptionClient(call).createCustomer({ uid: "user_1", email: "a@b.test", shipping, idempotencyKey: "k" })).rejects.toThrow(StripeError);
   });
 
   it("reads back a subscription session and refuses a payment session", async () => {

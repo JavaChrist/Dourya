@@ -13,6 +13,7 @@ import {
   markDataRequestDone,
 } from "@/lib/account/repository";
 import { adminDb } from "@/lib/firebase/admin-db";
+import { saveAccountCart } from "@/lib/cart/account-cart";
 import { checkRateLimit } from "@/lib/security/rate-limit";
 import { FirestoreRateLimitStore } from "@/lib/security/firestore-rate-limit-store";
 
@@ -44,6 +45,15 @@ describe("orders: a customer sees only her own", () => {
     expect(JSON.stringify(data)).not.toContain("o-bob");
   });
 
+  it("the export carries the account cart, only the user's, without the sync fields", async () => {
+    await saveAccountCart("alice", [{ productId: "sticker-a", variantId: "v1", quantity: 2 }]);
+    await saveAccountCart("bob", [{ productId: "sticker-bob", variantId: "v1", quantity: 1 }]);
+    const data = await exportUserData("alice", "alice@example.test");
+    expect(data.cart).toEqual([{ productId: "sticker-a", variantId: "v1", quantity: 2 }]);
+    expect(JSON.stringify(data)).not.toContain("sticker-bob");
+    expect(JSON.stringify(data.cart)).not.toMatch(/mergeIds|"rev"/);
+  });
+
   it("the export carries the Mail Club subscription and packs with their address, only the user's", async () => {
     const shipping = { name: "Alice Martin", line1: "1 rue de la Paix", postalCode: "75002", city: "Paris", country: "FR" };
     const db = adminDb();
@@ -51,8 +61,12 @@ describe("orders: a customer sees only her own", () => {
     await db.collection("subscriptions").doc("sub_bob").set({ uid: "bob", status: "active", shipping: { ...shipping, name: "Bob" }, livemode: false });
     await db.collection("mailClubDeliveries").doc("in_alice").set({ uid: "alice", subscriptionId: "sub_alice", amountCents: 1195, shipping, status: "to_send", livemode: false });
     await db.collection("mailClubDeliveries").doc("in_bob").set({ uid: "bob", subscriptionId: "sub_bob", amountCents: 1195, status: "to_send", livemode: false });
+    // Address validated before a payment that was abandoned: no subscription, still exported.
+    await db.collection("mailClubAddresses").doc("cus_alice").set({ uid: "alice", shipping, livemode: false, createdAt: Timestamp.now() });
+    await db.collection("mailClubAddresses").doc("cus_bob").set({ uid: "bob", shipping: { ...shipping, name: "Bob" }, livemode: false, createdAt: Timestamp.now() });
 
     const data = await exportUserData("alice", "alice@example.test");
+    expect(data.mailClub.validatedAddresses).toEqual([expect.objectContaining({ customerId: "cus_alice", shipping, test: true })]);
     expect(data.mailClub.subscriptions).toEqual([expect.objectContaining({ id: "sub_alice", status: "active", shipping })]);
     expect(data.mailClub.packs).toEqual([expect.objectContaining({ id: "in_alice", subscriptionId: "sub_alice", shipping })]);
     expect(JSON.stringify(data)).not.toContain("bob");

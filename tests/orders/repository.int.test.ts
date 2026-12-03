@@ -183,12 +183,12 @@ describe("expiry sweep", () => {
 });
 
 describe("shipping settings", () => {
-  it("falls back to the defaults (no rate) and drops invalid rates", async () => {
-    expect((await getShippingSettings()).rates).toEqual([]);
-    await adminDb().collection("settings").doc("shipping").set({ rates: [{ id: "Bad id" }], freeShippingThresholdCents: -5 });
+  it("falls back to the default flat rate and ignores the former grid", async () => {
+    expect((await getShippingSettings()).flatRateCents).toBe(350);
+    await adminDb().collection("settings").doc("shipping").set({ rates: [{ id: "Bad id" }], freeShippingThresholdCents: -5, flatRateCents: -1 });
     const s = await getShippingSettings();
-    expect(s.rates).toEqual([]);
-    expect(s.freeShippingThresholdCents).toBeNull();
+    expect(s).not.toHaveProperty("rates");
+    expect(s.flatRateCents).toBe(350);
     expect(s.zones.find((z) => z.code === "FR")?.enabled).toBe(true);
   });
 });

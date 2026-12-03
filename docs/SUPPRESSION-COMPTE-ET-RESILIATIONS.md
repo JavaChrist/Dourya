@@ -42,11 +42,13 @@ La session en cours (cookie `__Host-dourya_session`) devient inutilisable : le s
 | Emplacement | Action |
 | --- | --- |
 | `users/{uid}/addresses/*` | Supprimer tous les documents |
+| `users/{uid}/cart/*` | Supprimer le document `current` (panier du compte) |
 | `users/{uid}` | Supprimer le document (profil, consentement newsletter) |
 | `subscriptions/{id}` où `uid` = l'uid | Supprimer, ou garder anonymisé (retirer `shipping`, `email`) si la durée de conservation « abonnement » n'est pas écoulée **[à fixer]** |
+| `mailClubAddresses/*` où `uid` = l'uid | Supprimer (adresses validées sur dourya.fr avant le paiement, y compris celles d'un paiement abandonné) |
 | `mailClubDeliveries/*` de cet abonnement | Retirer `shipping` (adresse). Garder montant, date et référence de facture si elles servent de justificatif comptable (10 ans) |
 
-Dans la console Firestore, supprimer un document ne supprime **pas** ses sous-collections : supprimer d'abord `addresses`.
+Dans la console Firestore, supprimer un document ne supprime **pas** ses sous-collections : supprimer d'abord `addresses` et `cart`.
 
 ### Étape 4 : Firestore, données à garder pour une obligation légale
 

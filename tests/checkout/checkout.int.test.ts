@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { adminDb } from "@/lib/firebase/admin-db";
 import { placeOrder, refreshOrderState } from "@/lib/checkout/service";
-import { getOrder, listOrderEvents } from "@/lib/orders/repository";
+import { getOrder, getShippingSettings, listOrderEvents, saveShippingSettings } from "@/lib/orders/repository";
 import { StripeError } from "@/lib/payments/stripe-client";
 import { completed, deps, event, fakeStripe, nowSec, onlyOrderId, order, ORIGIN, product, settings, stock, T0, webhook } from "./fixtures";
 
@@ -18,10 +18,22 @@ beforeEach(async () => {
 });
 
 describe("placeOrder", () => {
+  it("never sends the customer to a Stripe page that would accept Link or anything but the card", async () => {
+    const stripe = fakeStripe();
+    stripe.setMethodTypes(["card", "link"]);
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const res = await placeOrder(order(), deps(stripe));
+    expect(res).toMatchObject({ kind: "error", code: "payment_error" });
+    expect(warn.mock.calls.some(([m, f]) => String(m).includes("checkout_payment_methods_refused") && String(f).includes("card,link"))).toBe(true);
+    warn.mockRestore();
+    // Not attached: the order is never paid through this session, its hold is released at expiry by the sweep.
+    expect((await getOrder(await onlyOrderId()))?.paymentRef ?? null).toBeNull();
+  });
+
   it("creates the order, holds the stock and sends the customer to Stripe", async () => {
     const stripe = fakeStripe();
     const res = await placeOrder(order(), deps(stripe));
-    expect(res).toEqual({ kind: "redirect", url: "https://checkout.stripe.com/c/pay/cs_test_fake1" });
+    expect(res).toMatchObject({ kind: "redirect", url: "https://checkout.stripe.com/c/pay/cs_test_fake1" });
     const id = await onlyOrderId();
     expect(await getOrder(id)).toMatchObject({ paymentStatus: "awaiting_payment", paymentRef: "cs_test_fake1", totalCents: 1200, shippingCents: 200 });
     expect(await stock()).toMatchObject({ stock: 1, reserved: 1 });
@@ -55,6 +67,18 @@ describe("placeOrder", () => {
   it("a total that differs from the one shown is refused", async () => {
     expect(await placeOrder(order({ expectedTotalCents: 1000 }), deps(fakeStripe()))).toMatchObject({ kind: "error", code: "total_changed" });
     expect((await adminDb().collection("orders").get()).size).toBe(0);
+  });
+
+  it("flat rate changed by the admin: applied to the next order, a stale total is refused", async () => {
+    await saveShippingSettings(490, "admin-test");
+    const current = await getShippingSettings();
+    // Total shown before the change (10,00 € + 2,00 €): refused, nothing created.
+    expect(await placeOrder(order({ expectedTotalCents: 1200 }), deps(fakeStripe(), { settings: current }))).toMatchObject({ code: "total_changed" });
+    expect((await adminDb().collection("orders").get()).size).toBe(0);
+    const stripe = fakeStripe();
+    expect(await placeOrder(order({ expectedTotalCents: 1490 }), deps(stripe, { settings: current }))).toMatchObject({ kind: "redirect" });
+    expect(await getOrder(await onlyOrderId())).toMatchObject({ shippingCents: 490, totalCents: 1490, shipping: { rateId: "flat", priceCents: 490 } });
+    expect(stripe.created[0]).toMatchObject({ shipping: { amountCents: 490 } });
   });
 
   it("unavailable shipping and missing terms block the order", async () => {
@@ -95,7 +119,7 @@ describe("placeOrder", () => {
     const later = new Date(T0.getTime() + 6 * 60_000);
     stripe.setNow(later);
     const res = await placeOrder(order(), deps(stripe, { now: later }));
-    expect(res).toEqual({ kind: "redirect", url: "https://checkout.stripe.com/c/pay/cs_test_fake1" });
+    expect(res).toMatchObject({ kind: "redirect", url: "https://checkout.stripe.com/c/pay/cs_test_fake1" });
     expect(stripe.created).toHaveLength(1);
     expect(await onlyOrderId()).toBe(id);
     expect(await getOrder(id)).toMatchObject({ paymentStatus: "awaiting_payment", paymentRef: "cs_test_fake1" });
@@ -113,7 +137,7 @@ describe("placeOrder", () => {
     const later = new Date(T0.getTime() + 6 * 60_000);
     stripe.setNow(later);
     const [a, b] = await Promise.all([placeOrder(order(), deps(stripe, { now: later })), placeOrder(order(), deps(stripe, { now: later }))]);
-    expect(a).toEqual({ kind: "redirect", url: "https://checkout.stripe.com/c/pay/cs_test_fake1" });
+    expect(a).toMatchObject({ kind: "redirect", url: "https://checkout.stripe.com/c/pay/cs_test_fake1" });
     expect(b).toEqual(a);
     expect(stripe.created).toHaveLength(1);
     expect(stripe.sessions.size).toBe(1);
@@ -134,7 +158,7 @@ describe("placeOrder", () => {
     const later = new Date(T0.getTime() + 6 * 60_000);
     stripe.setNow(later);
     const res = await placeOrder(order(), deps(stripe, { now: later }));
-    expect(res).toEqual({ kind: "redirect", url: `${ORIGIN}/commande/retour?commande=${id}` });
+    expect(res).toEqual({ kind: "redirect", orderId: id, url: `${ORIGIN}/commande/retour?commande=${id}` });
     expect(stripe.created).toHaveLength(1);
     expect(stripe.sessions.size).toBe(1);
     expect(await onlyOrderId()).toBe(id);

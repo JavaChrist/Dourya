@@ -4,11 +4,13 @@ import Link from "next/link";
 import { AlertTriangle, Lock, RefreshCw, ShoppingBag, Truck } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { checkoutSummaryAction, placeOrderAction, type CheckoutSummary } from "@/app/commande/actions";
-import { Field, Notice, inputClass } from "@/components/auth/FormParts";
+import { Field, Notice, Select } from "@/components/auth/FormParts";
 import { PaymentMethods } from "@/components/checkout/PaymentMethods";
 import { useCart } from "@/components/cart/CartProvider";
+import { rememberPlacedOrder } from "@/components/checkout/placed-order";
 import { accountConfig } from "@/config/commerce";
 import type { FieldErrors } from "@/lib/account/validation";
+import { lineKey } from "@/lib/cart/items";
 import { formatPrice } from "@/lib/format";
 
 const ATTEMPT_STORAGE = "dourya.checkout.attempt";
@@ -119,6 +121,7 @@ export function CheckoutForm({ defaultEmail }: { defaultEmail: string }) {
     try {
       const result = await placeOrderAction({ attemptKey, items, email, address, rateId, acceptTerms, expectedTotalCents: totalCents });
       if (result.ok) {
+        rememberPlacedOrder(result.orderId, items.map(lineKey));
         window.location.assign(result.url);
         return; // keep the button disabled while the browser leaves
       }
@@ -158,11 +161,11 @@ export function CheckoutForm({ defaultEmail }: { defaultEmail: string }) {
             <Field id="city" label="Ville" autoComplete="address-level2" required error={errors.city} />
             <div className="sm:col-span-2">
               <label htmlFor="country" className="block text-sm font-bold text-ink">Pays</label>
-              <select id="country" name="country" value={country} onChange={(e) => setCountry(e.target.value)} autoComplete="country" className={inputClass}>
+              <Select id="country" name="country" value={country} onChange={(e) => setCountry(e.target.value)} autoComplete="country">
                 {accountConfig.addressCountries.map((c) => (
                   <option key={c.code} value={c.code}>{c.name}</option>
                 ))}
-              </select>
+              </Select>
               {errors.country && <p className="mt-1 text-sm font-bold text-pink-strong">{errors.country}</p>}
             </div>
           </div>
@@ -183,9 +186,9 @@ export function CheckoutForm({ defaultEmail }: { defaultEmail: string }) {
                   <Truck aria-hidden className="size-4 shrink-0 text-pink-strong" />
                   <span className="flex-1">
                     <span className="block font-semibold text-ink">{o.label}</span>
-                    <span className="block text-sm text-ink-muted">{o.service === "tracked" ? "Avec numéro de suivi" : "Sans suivi"}{o.carrier ? ` · ${o.carrier}` : ""}</span>
+                    <span className="block text-sm text-ink-muted">Forfait par commande, France métropolitaine et Corse</span>
                   </span>
-                  <span className="font-bold">{o.free ? "Offerte" : formatPrice(o.priceCents)}</span>
+                  <span className="font-bold">{formatPrice(o.priceCents)}</span>
                 </label>
               ))}
               {errors.rateId && <p className="text-sm font-bold text-pink-strong">{errors.rateId}</p>}
@@ -216,7 +219,7 @@ export function CheckoutForm({ defaultEmail }: { defaultEmail: string }) {
           </div>
           <div className="flex justify-between gap-4">
             <dt>Livraison</dt>
-            <dd className="font-bold">{option ? (option.free ? "Offerte" : formatPrice(option.priceCents)) : "—"}</dd>
+            <dd className="font-bold">{option ? formatPrice(option.priceCents) : "—"}</dd>
           </div>
           <div className="flex justify-between gap-4 border-t border-secondary/40 pt-2 text-lg">
             <dt className="font-display font-semibold">Total</dt>

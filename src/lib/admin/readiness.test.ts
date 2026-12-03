@@ -1,35 +1,18 @@
 import { describe, expect, it } from "vitest";
 import { product, variant } from "@/test/factories";
-import type { ShippingRate } from "@/lib/shipping/types";
 import { isReady, readinessChecks, type ReadinessInput } from "./readiness";
-
-const rate = (over: Partial<ShippingRate> = {}): ShippingRate => ({
-  id: "r1",
-  enabled: true,
-  zone: "FR",
-  envelope: "standard",
-  service: "tracked",
-  label: "Lettre suivie",
-  priceCents: 500,
-  packagingWeightGrams: 20,
-  maxWeightGrams: 500,
-  maxThicknessMm: 30,
-  maxLengthMm: 350,
-  maxWidthMm: 250,
-  freeShippingEligible: false,
-  ...over,
-});
 
 const ready: ReadinessInput = {
   vercelEnv: "production",
   keyMode: "live",
   webhookSecretSet: true,
+  paymentMethods: { status: "read", mode: "live", settings: { card: true, link: false, others: [] } },
   email: { mode: "resend", missing: [] },
   allowLive: true,
   checkoutEnabled: true,
   mailClubLiveEnabled: false,
   taxConfirmed: true,
-  shipping: { zones: [{ code: "FR", name: "France", enabled: true }, { code: "BE", name: "Belgique", enabled: false }], rates: [rate()] },
+  shipping: { zones: [{ code: "FR", name: "France", enabled: true }, { code: "BE", name: "Belgique", enabled: false }], flatRateCents: 350 },
   listed: [product()],
   databaseId: undefined,
   siteOrigin: "https://dourya.fr",
@@ -50,15 +33,32 @@ describe("readinessChecks", () => {
     const today: ReadinessInput = {
       ...ready,
       keyMode: "test",
+      paymentMethods: { status: "read", mode: "test", settings: { card: true, link: true, others: [] } },
       allowLive: false,
       checkoutEnabled: false,
       taxConfirmed: false,
-      shipping: { zones: ready.shipping.zones, rates: [] },
       listed: [product({ isDemo: true })],
     };
     const failed = readinessChecks(today).filter((c) => !c.ok).map((c) => c.id);
-    expect(failed).toEqual(["stripe_key", "tax", "shipping", "products", "demo", "allow_live", "checkout", "mail_club"]);
+    expect(failed).toEqual(["stripe_key", "payment_methods", "tax", "products", "demo", "allow_live", "checkout", "mail_club"]);
     expect(isReady(readinessChecks(today))).toBe(false);
+  });
+
+  it("requires the card on and Link off in the Stripe payment method configuration", () => {
+    const pm = (paymentMethods: ReadinessInput["paymentMethods"]) => check({ ...ready, paymentMethods }, "payment_methods");
+    expect(pm(ready.paymentMethods)).toMatchObject({ ok: true, required: true, detail: "Compte live : carte activée ; Link désactivé." });
+    const link = pm({ status: "read", mode: "test", settings: { card: true, link: true, others: [] } });
+    expect(link.ok).toBe(false);
+    expect(link.detail).toContain("Compte test");
+    expect(link.detail).toContain("Link activé");
+    expect(pm({ status: "read", mode: "live", settings: { card: false, link: false, others: [] } }).ok).toBe(false);
+    // Other methods are filtered by allowed_payment_method_types: named, not blocking.
+    const others = pm({ status: "read", mode: "live", settings: { card: true, link: false, others: ["bancontact"] } });
+    expect(others.ok).toBe(true);
+    expect(others.detail).toContain("bancontact");
+    expect(pm({ status: "no_key" })).toMatchObject({ ok: false });
+    expect(pm({ status: "unreadable", category: "unauthorized" }).detail).toContain("clé restreinte");
+    expect(isReady(readinessChecks({ ...ready, paymentMethods: { status: "unreadable", category: "network" } }))).toBe(false);
   });
 
   it("names the missing e-mail variables, never a value", () => {
@@ -68,11 +68,14 @@ describe("readinessChecks", () => {
     expect(check({ ...ready, email: { mode: "firebase", missing: [] } }, "email").detail).toContain("firebase");
   });
 
-  it("flags an open zone without a rate, and a disabled rate does not count", () => {
-    const zones = [{ code: "FR", name: "France", enabled: true }, { code: "BE", name: "Belgique", enabled: true }];
-    const c = check({ ...ready, shipping: { zones, rates: [rate(), rate({ id: "r2", zone: "BE", enabled: false })] } }, "shipping");
-    expect(c.ok).toBe(false);
-    expect(c.detail).toBe("Avec tarif : FR. Ouvertes sans tarif : BE.");
+  it("checks the flat rate and that a delivery zone is open", () => {
+    const ok = check(ready, "shipping");
+    expect(ok.ok).toBe(true);
+    expect(ok.detail).toMatch(/^Forfait : 3,50\s€ par commande\. Livraison : FR\.$/);
+    expect(check({ ...ready, shipping: { ...ready.shipping, flatRateCents: 0 } }, "shipping").ok).toBe(false);
+    const closed = check({ ...ready, shipping: { ...ready.shipping, zones: ready.shipping.zones.map((z) => ({ ...z, enabled: false })) } }, "shipping");
+    expect(closed.ok).toBe(false);
+    expect(closed.detail).toContain("Aucune zone de livraison ouverte.");
   });
 
   it("counts only real products with a price and stock (or made to order)", () => {

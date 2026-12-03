@@ -94,9 +94,80 @@ function categoryFor(status: number): StripeErrorCategory {
 }
 
 export type CheckoutSession = PaymentView & {
-  /** Stripe-hosted payment page, only while the session is open. */
+  /** Stripe-hosted payment page, only while the session is open and accepts the card alone. */
   url?: string;
+  /** Payment method types the session accepts, as Stripe reports them (identifiers only). */
+  paymentMethodTypes?: string[];
 };
+
+/**
+ * Payment method types reported by a Checkout Session, kept only when they are
+ * plain identifiers. Apple Pay and Google Pay are card wallets: they do not
+ * appear here. Link, when Stripe leaves it on, appears as "link".
+ */
+export function sessionPaymentMethodTypes(body: unknown): string[] {
+  const raw = obj(body)?.payment_method_types;
+  return Array.isArray(raw) ? raw.filter((t): t is string => typeof t === "string" && /^[a-z0-9_]{1,40}$/.test(t)) : [];
+}
+
+/**
+ * The shop accepts the card only (Apple Pay and Google Pay included). Checked
+ * on what Stripe answers, not on what was asked: an empty or missing list, or
+ * any other type (Link, bank transfer...), is refused.
+ */
+export function isCardOnly(types: readonly string[] | undefined): boolean {
+  return !!types && types.length > 0 && types.every((t) => t === "card");
+}
+
+/**
+ * Sent as `allowed_payment_method_types` on every Checkout Session (shop and
+ * Mail Club). Stripe refuses `payment_method_types` on Checkout since API
+ * version 2026-09-30.endive (400 seen on 2026-11-19); the allowed list is its
+ * explicit replacement: only methods both eligible and listed are offered.
+ * The answer is still checked with isCardOnly.
+ */
+export const CARD_ONLY = ["card"] as const;
+
+/** Wallets that pay with a card: offered on a card-only session, never a problem. */
+const CARD_WALLETS = new Set(["apple_pay", "google_pay"]);
+
+/** What the account's default payment method configuration offers (identifiers only). */
+export type PaymentMethodSettings = { card: boolean; link: boolean; others: string[] };
+
+/**
+ * Reads GET /v1/payment_method_configurations: the account's own default,
+ * active configuration (the one Checkout uses). A method counts when Stripe
+ * says it is `available` (display preference on and capability active).
+ * null when no default configuration is found.
+ */
+export function parsePaymentMethodSettings(body: unknown): PaymentMethodSettings | null {
+  const list = obj(body)?.data;
+  if (!Array.isArray(list)) return null;
+  const configs = list.map(obj).filter((c): c is Record<string, unknown> => !!c && c.active !== false && c.is_default === true);
+  const cfg = configs.find((c) => !c.parent && !c.application) ?? configs[0];
+  if (!cfg) return null;
+  const on = (k: string) => obj(cfg[k])?.available === true;
+  const others = Object.keys(cfg)
+    .filter((k) => k !== "card" && k !== "link" && !CARD_WALLETS.has(k) && /^[a-z0-9_]{1,40}$/.test(k) && on(k))
+    .sort();
+  return { card: on("card"), link: on("link"), others };
+}
+
+/** Result of reading the payment method configuration for "Prêt à ouvrir" (no value, no key). */
+export type PaymentMethodsReading =
+  | { status: "read"; mode: StripeMode; settings: PaymentMethodSettings }
+  | { status: "no_key" }
+  | { status: "unreadable"; category: StripeErrorCategory };
+
+/** Read only (GET): creates and changes nothing at Stripe. */
+export async function readPaymentMethodSettings(call: StripeCall, mode: StripeMode): Promise<PaymentMethodsReading> {
+  try {
+    const settings = parsePaymentMethodSettings(await call("/payment_method_configurations?limit=100"));
+    return settings ? { status: "read", mode, settings } : { status: "unreadable", category: "bad_response" };
+  } catch (e) {
+    return { status: "unreadable", category: e instanceof StripeError ? e.category : "network" };
+  }
+}
 
 const SESSION_ID = /^cs_(?:test|live)_[A-Za-z0-9]{1,100}$/;
 const PAYMENT_INTENT_ID = /^pi_[A-Za-z0-9]{1,100}$/;
@@ -148,6 +219,7 @@ export function parseSession(body: unknown): CheckoutSession {
   } else throw new StripeError("bad_response", null);
 
   const orderId = obj(b.metadata)?.orderId;
+  const paymentMethodTypes = sessionPaymentMethodTypes(b);
   return {
     id: b.id,
     status,
@@ -155,7 +227,9 @@ export function parseSession(body: unknown): CheckoutSession {
     currency: b.currency,
     refundedCents: refunded,
     orderId: typeof orderId === "string" ? orderId : null,
-    ...(status === "open" && isStripeCheckoutUrl(b.url) ? { url: b.url } : {}),
+    paymentMethodTypes,
+    // No payment page for a session that would accept anything but the card: the customer is never sent to it.
+    ...(status === "open" && isStripeCheckoutUrl(b.url) && isCardOnly(paymentMethodTypes) ? { url: b.url } : {}),
   };
 }
 
@@ -237,6 +311,9 @@ export function createStripeClient(apiKey: string, fetchImpl: typeof fetch = fet
     async createCheckoutSession(input) {
       const body = encodeForm({
         mode: "payment",
+        // Card only, asked explicitly (Apple Pay and Google Pay are card wallets). Since API
+        // 2026-09-30.endive Stripe refuses payment_method_types here: this is its replacement.
+        allowed_payment_method_types: CARD_ONLY,
         client_reference_id: input.orderId,
         customer_email: input.email,
         locale: "fr",

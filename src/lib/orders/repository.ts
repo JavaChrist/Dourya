@@ -1,11 +1,10 @@
 import "server-only";
 import { createHash } from "node:crypto";
 import { FieldValue, Timestamp, type DocumentData, type DocumentReference, type Transaction } from "firebase-admin/firestore";
-import { defaultShippingSettings } from "@/config/shipping";
+import { DEFAULT_FLAT_RATE_CENTS, defaultShippingSettings, isValidFlatRate } from "@/config/shipping";
 import type { ShippingAddress } from "@/lib/commerce-types";
 import { adminDb } from "@/lib/firebase/admin-db";
-import { validateShippingRate } from "@/lib/shipping/quote";
-import type { ShippingRate, ShippingSettings } from "@/lib/shipping/types";
+import type { ShippingSettings } from "@/lib/shipping/types";
 import { interpretPayment, type PaymentView } from "./payment-status";
 import { initialFulfilment, nextFulfilmentStatus, nextPaymentStatus } from "./transitions";
 import type { DeliveryProof, EventSource, FulfilmentStatus, OrderEvent, OrderLineSnapshot, OrderRecord, PaymentStatus, ShippingChoice, StockHold, TrackingInfo } from "./types";
@@ -460,49 +459,29 @@ export async function listOrderEvents(orderId: string): Promise<OrderEvent[]> {
   return snap.docs.map((d) => ({ ...(d.data() as OrderEvent), at: iso(d.get("at")) }));
 }
 
-function isValidRate(r: unknown): r is ShippingRate {
-  if (!r || typeof r !== "object") return false;
-  const rate = r as ShippingRate;
-  if (typeof rate.label !== "string" || typeof rate.id !== "string" || typeof rate.enabled !== "boolean" || typeof rate.freeShippingEligible !== "boolean") return false;
-  return validateShippingRate(rate).length === 0;
-}
-
 /**
- * Shipping settings saved by the admin, or the defaults (no rate). An invalid
- * rate is dropped, never fixed up.
+ * Shipping settings: the flat rate saved by the admin, or 350 cents when none
+ * (or an invalid one) is stored. Zones always come from config/shipping.ts.
+ * Fields of the former rate grid (rates, freeShippingThresholdCents, zones)
+ * may still be in the document: they are ignored, never deleted.
  */
 export async function getShippingSettings(): Promise<ShippingSettings> {
   const snap = await db().collection("settings").doc("shipping").get();
-  if (!snap.exists) return defaultShippingSettings;
-  const d = snap.data() as Partial<ShippingSettings>;
-  const threshold = d.freeShippingThresholdCents;
-  return {
-    zones: Array.isArray(d.zones) ? d.zones : defaultShippingSettings.zones,
-    rates: Array.isArray(d.rates) ? d.rates.filter(isValidRate) : [],
-    freeShippingThresholdCents: Number.isInteger(threshold) && (threshold as number) > 0 ? (threshold as number) : null,
-  };
+  const flat = snap.exists ? snap.get("flatRateCents") : undefined;
+  return { zones: defaultShippingSettings.zones, flatRateCents: isValidFlatRate(flat) ? flat : DEFAULT_FLAT_RATE_CENTS };
 }
 
 /**
- * Replaces the whole shipping settings document (Admin → Expédition). The
- * caller has validated the settings (shipping/form.ts); every rate is checked
- * again here so an invalid rate is never stored. Records who changed it (admin
- * uid, never the e-mail) and when.
+ * Saves the flat rate (Admin → Expédition). Merged into the document, so the
+ * former grid stays readable for history (non-destructive migration). Records
+ * who changed it (admin uid, never the e-mail) and when.
  */
-export async function saveShippingSettings(settings: ShippingSettings, adminUid: string, now = new Date()): Promise<void> {
-  if (!settings.rates.every(isValidRate)) throw new Error("invalid_shipping_rate");
-  const t = settings.freeShippingThresholdCents;
-  if (t !== null && !(Number.isInteger(t) && t > 0)) throw new Error("invalid_shipping_threshold");
+export async function saveShippingSettings(flatRateCents: number, adminUid: string, now = new Date()): Promise<void> {
+  if (!isValidFlatRate(flatRateCents)) throw new Error("invalid_flat_rate");
   await db()
     .collection("settings")
     .doc("shipping")
-    .set({
-      zones: settings.zones.map((z) => ({ code: z.code, name: z.name, enabled: z.enabled })),
-      rates: settings.rates.map((r) => ({ ...r })),
-      freeShippingThresholdCents: t,
-      updatedAt: now.toISOString(),
-      updatedBy: adminUid,
-    });
+    .set({ flatRateCents, updatedAt: now.toISOString(), updatedBy: adminUid }, { merge: true });
 }
 
 /** When the shipping settings were last saved from the admin, or null. */

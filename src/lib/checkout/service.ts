@@ -15,7 +15,7 @@ import {
 } from "@/lib/orders/repository";
 import type { PaymentView } from "@/lib/orders/payment-status";
 import type { StripeAccess } from "@/lib/payments/stripe";
-import { StripeError, isCheckoutSessionId, type CheckoutLine, type CheckoutSession, type CreateSessionInput } from "@/lib/payments/stripe-client";
+import { StripeError, isCardOnly, isCheckoutSessionId, type CheckoutLine, type CheckoutSession, type CreateSessionInput } from "@/lib/payments/stripe-client";
 import { parseStripeEvent, verifyStripeSignature } from "@/lib/payments/stripe-webhook";
 import { notifyOrder } from "@/lib/notifications/service";
 import { handleSubscriptionEvent } from "@/lib/subscriptions/service";
@@ -62,7 +62,7 @@ export type PlaceOrderErrorCode =
   | "payment_error";
 
 export type PlaceOrderResult =
-  | { kind: "redirect"; url: string }
+  | { kind: "redirect"; url: string; orderId: string }
   | { kind: "error"; code: PlaceOrderErrorCode; fieldErrors?: FieldErrors; resetAttempt?: boolean };
 
 const EMAIL = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,}$/;
@@ -171,10 +171,10 @@ async function placeOrderOnce(input: PlaceOrderInput, deps: PlaceOrderDeps, mayR
   if (created.kind === "existing" && created.paymentRef) {
     try {
       const existing = await stripe.client.getCheckoutSession(created.paymentRef);
-      return { kind: "redirect", url: existing.status === "open" && existing.url ? existing.url : back };
+      return { kind: "redirect", orderId, url: existing.status === "open" && existing.url ? existing.url : back };
     } catch (error) {
       logStripeError("checkout_payment_reread_failed", error);
-      return { kind: "redirect", url: back };
+      return { kind: "redirect", orderId, url: back };
     }
   }
 
@@ -202,6 +202,9 @@ async function placeOrderOnce(input: PlaceOrderInput, deps: PlaceOrderDeps, mayR
   // Stripe computes its own total from the lines: it must be ours to the cent.
   // A session already paid or closed has no payment page any more.
   if (session.amountCents !== draft.totalCents || session.currency.toUpperCase() !== "EUR" || session.orderId !== orderId || (session.status === "open" && !session.url)) {
+    // A session that accepts more than the card (Link left on in Stripe...) has no url: it is never shown.
+    if (session.paymentMethodTypes && !isCardOnly(session.paymentMethodTypes))
+      logEvent("checkout_payment_methods_refused", { types: session.paymentMethodTypes.join(",") });
     logEvent("checkout_session_mismatch");
     return fail("payment_error");
   }
@@ -213,12 +216,12 @@ async function placeOrderOnce(input: PlaceOrderInput, deps: PlaceOrderDeps, mayR
     if (winner) {
       try {
         const other = await stripe.client.getCheckoutSession(winner);
-        return { kind: "redirect", url: other.status === "open" && other.url ? other.url : back };
+        return { kind: "redirect", orderId, url: other.status === "open" && other.url ? other.url : back };
       } catch (error) {
         logStripeError("checkout_payment_reread_failed", error);
       }
     }
-    return { kind: "redirect", url: back };
+    return { kind: "redirect", orderId, url: back };
   }
   if (attached.kind === "refused" || attached.kind === "not_found") {
     logEvent("checkout_attach_refused", { reason: attached.kind === "refused" ? attached.reason : "not_found" });
@@ -228,10 +231,10 @@ async function placeOrderOnce(input: PlaceOrderInput, deps: PlaceOrderDeps, mayR
     // The original session, already paid (or closed) while its response was lost.
     await applyPaymentState(orderId, session, "checkout", now);
     await notifyOrder(orderId, now);
-    return { kind: "redirect", url: back };
+    return { kind: "redirect", orderId, url: back };
   }
   logEvent("checkout_payment_created", { order: orderId });
-  return { kind: "redirect", url: session.url };
+  return { kind: "redirect", orderId, url: session.url };
 }
 
 /** Stripe keeps an idempotency key at least 24 h: 23 h to stay inside that window. */

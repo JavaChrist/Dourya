@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { GoogleAuthProvider, signInWithPopup, signOut } from "firebase/auth";
 import { LoaderCircle } from "lucide-react";
+import { useCart } from "@/components/cart/CartProvider";
 import { startSessionAction } from "@/lib/auth/actions";
 import { clientAuth } from "@/lib/firebase/client";
 import { googleSignInErrorMessage } from "@/lib/firebase/auth-errors";
@@ -37,6 +38,7 @@ function GoogleMark() {
  */
 export function GoogleButton({ next, disabled }: { next?: string; disabled?: boolean }) {
   const router = useRouter();
+  const { signedIn } = useCart();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -55,6 +57,7 @@ export function GoogleButton({ next, disabled }: { next?: string; disabled?: boo
         setPending(false);
         return;
       }
+      signedIn();
       router.replace(result.redirectTo);
       router.refresh();
     } catch (err) {

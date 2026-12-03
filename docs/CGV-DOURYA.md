@@ -12,13 +12,13 @@ Les présentes CGV s’appliquent aux commandes de produits et aux souscriptions
 
 Les fiches produits présentent les caractéristiques essentielles des articles. De légères variations de teinte sont possibles pour les créations artisanales, dans la mesure où elles ne modifient pas les caractéristiques annoncées.
 
-Les prix sont indiqués en euros. TVA non applicable en raison de la franchise en base de TVA. Pour les achats Boutique, les frais et le délai de livraison sont communiqués avant la validation de la commande. Le prix applicable est celui présenté au client au moment où il confirme sa commande.
+Les prix sont indiqués en euros. TVA non applicable en raison de la franchise en base de TVA. Pour les achats Boutique, la livraison est facturée selon un tarif forfaitaire par commande : le tarif forfaitaire applicable est affiché avant la validation de la commande, avec le délai de livraison. Le prix applicable est celui présenté au client au moment où il confirme sa commande.
 
 ## 4. Commande et paiement Boutique
 
 Le client sélectionne ses articles, vérifie le détail et le total de son panier ainsi que ses coordonnées de livraison, puis corrige les éventuelles erreurs avant de confirmer sa commande. Il accepte les CGV et confirme son obligation de paiement avant d’accéder à la page de paiement hébergée par Stripe.
 
-Le paiement s’effectue par carte bancaire, Apple Pay ou Google Pay selon les options disponibles au moment du paiement et la compatibilité de l’appareil. DOURYA ne reçoit ni ne conserve le numéro complet de la carte ni son cryptogramme.
+Le paiement s’effectue uniquement par carte bancaire, le cas échéant via Apple Pay ou Google Pay selon les options disponibles au moment du paiement et la compatibilité de l’appareil. DOURYA ne reçoit ni ne conserve le numéro complet de la carte ni son cryptogramme.
 
 La commande est confirmée après acceptation du paiement. DOURYA adresse au client un e-mail récapitulatif.
 
@@ -30,7 +30,9 @@ L’abonnement comprend un pack différent chaque mois. Le contenu du pack du mo
 
 ### 5.2 Prix et paiement
 
-L’abonnement coûte **11,95 € par mois**, livraison comprise en France métropolitaine. Le premier paiement intervient à la souscription. Sauf résiliation, les échéances suivantes sont débitées automatiquement chaque mois sur le moyen de paiement enregistré chez Stripe, à la date indiquée dans le récapitulatif d’abonnement. Les moyens de paiement sont ceux proposés lors de la souscription.
+L’abonnement coûte **11,95 € par mois**, livraison comprise en France métropolitaine. Le premier paiement intervient à la souscription. Sauf résiliation, les échéances suivantes sont débitées automatiquement chaque mois sur le moyen de paiement enregistré chez Stripe, à la date indiquée dans le récapitulatif d’abonnement. Le paiement s’effectue uniquement par carte bancaire, le cas échéant via Apple Pay ou Google Pay.
+
+L’adresse de livraison des packs est saisie sur dourya.fr lors de la souscription et vérifiée avant le paiement : elle doit se situer en France métropolitaine, Corse comprise.
 
 DOURYA informe l’abonné à l’avance de toute modification du prix applicable à une prochaine échéance, afin qu’il puisse résilier avant sa prise d’effet.
 

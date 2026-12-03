@@ -31,12 +31,10 @@ export const product = (over: Partial<Product> = {}): Product => ({
   ...over,
 });
 
-export const settings = (rates = true): ShippingSettings => ({
-  zones: [{ code: "FR", name: "France", enabled: true }],
-  rates: rates
-    ? [{ id: "test-rate", enabled: true, zone: "FR", envelope: "standard", service: "letter", label: "Tarif test", priceCents: 200, packagingWeightGrams: 10, maxWeightGrams: 100, maxThicknessMm: 20, maxLengthMm: 300, maxWidthMm: 250, freeShippingEligible: false }]
-    : [],
-  freeShippingThresholdCents: null,
+/** Test flat rate (2 €), so totals differ from the real default. open = false closes France: no shipping. */
+export const settings = (open = true, flatRateCents = 200): ShippingSettings => ({
+  zones: [{ code: "FR", name: "France", enabled: open }],
+  flatRateCents,
 });
 
 /** In-memory Stripe: one Checkout Session per idempotency key, states changed by the test. */
@@ -50,6 +48,8 @@ export function fakeStripe(mode: "test" | "live" = "test") {
   let loseNext = false;
   /** Stripe's clock (unix s), once set: expires_at must then be at least 30 min ahead. */
   let clockSec: number | null = null;
+  /** Payment method types Stripe reports for new sessions (["card", "link"] when Link is left on). */
+  let methodTypes = ["card"];
   const takeFailure = () => {
     if (failNext) {
       const e = failNext;
@@ -71,7 +71,18 @@ export function fakeStripe(mode: "test" | "live" = "test") {
       created.push(input);
       const id = `cs_test_fake${sessions.size + 1}`;
       const amountCents = input.lines.reduce((sum, l) => sum + l.unitAmountCents * l.quantity, 0) + input.shipping.amountCents;
-      const session: CheckoutSession = { id, status: "open", amountCents, currency: "eur", refundedCents: 0, orderId: input.orderId, url: `https://checkout.stripe.com/c/pay/${id}` };
+      // Like parseSession: no payment page when the session accepts anything but the card.
+      const cardOnly = methodTypes.length > 0 && methodTypes.every((t) => t === "card");
+      const session: CheckoutSession = {
+        id,
+        status: "open",
+        amountCents,
+        currency: "eur",
+        refundedCents: 0,
+        orderId: input.orderId,
+        paymentMethodTypes: [...methodTypes],
+        ...(cardOnly ? { url: `https://checkout.stripe.com/c/pay/${id}` } : {}),
+      };
       sessions.set(id, session);
       byKey.set(input.idempotencyKey, { params, reply: { ...session } });
       if (loseNext) {
@@ -97,7 +108,7 @@ export function fakeStripe(mode: "test" | "live" = "test") {
     if (next.status !== "open") delete next.url;
     sessions.set(id, next);
   };
-  return { access: { client, mode } satisfies StripeAccess, sessions, created, set, fail: (e: StripeError) => (failNext = e), loseNextResponse: () => (loseNext = true), setNow: (d: Date) => (clockSec = Math.floor(d.getTime() / 1000)) };
+  return { access: { client, mode } satisfies StripeAccess, sessions, created, set, fail: (e: StripeError) => (failNext = e), loseNextResponse: () => (loseNext = true), setNow: (d: Date) => (clockSec = Math.floor(d.getTime() / 1000)), setMethodTypes: (t: string[]) => (methodTypes = t) };
 }
 
 // Fictitious webhook secret and signed events, as Stripe would send them.
@@ -117,7 +128,7 @@ export const order = (over: Partial<PlaceOrderInput> = {}): PlaceOrderInput => (
   items: [{ productId: "p1", variantId: "v1", quantity: 1 }],
   email: "client@example.test",
   address: { fullName: "Client Test", line1: "1 rue Test", postalCode: "75000", city: "Paris", country: "FR" },
-  rateId: "test-rate",
+  rateId: "flat",
   acceptTerms: true,
   expectedTotalCents: 1200,
   ...over,

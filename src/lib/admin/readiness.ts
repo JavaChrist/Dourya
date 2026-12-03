@@ -1,4 +1,6 @@
-import type { StripeKeyIssue, StripeMode } from "@/lib/payments/stripe-client";
+import { isValidFlatRate } from "@/config/shipping";
+import { formatPrice } from "@/lib/format";
+import type { PaymentMethodsReading, StripeErrorCategory, StripeKeyIssue, StripeMode } from "@/lib/payments/stripe-client";
 import type { ShippingSettings } from "@/lib/shipping/types";
 import type { Product } from "@/lib/types";
 
@@ -15,12 +17,14 @@ export type ReadinessInput = {
   /** Why the key was refused (category only, never a value). */
   keyIssue?: StripeKeyIssue | null;
   webhookSecretSet: boolean;
+  /** Payment method configuration read from Stripe (GET only), for the key of this deployment. */
+  paymentMethods: PaymentMethodsReading;
   email: { mode: "firebase" | "test" | "resend"; missing: string[] };
   allowLive: boolean;
   checkoutEnabled: boolean;
   mailClubLiveEnabled: boolean;
   taxConfirmed: boolean;
-  shipping: Pick<ShippingSettings, "zones" | "rates">;
+  shipping: ShippingSettings;
   /** Products currently listed for sale (published, visible category). */
   listed: Product[];
   /** undefined = "(default)". */
@@ -49,13 +53,35 @@ const KEY_ISSUE: Record<StripeKeyIssue, string> = {
   unexpected_chars: "le préfixe est bon mais la suite contient des caractères inattendus.",
 };
 
+const READ_ERROR: Partial<Record<StripeErrorCategory, string>> = {
+  unauthorized: "lecture refusée (clé restreinte sans droit de lecture sur les configurations de moyens de paiement ?).",
+  rate_limited: "Stripe limite les appels, recharger la page plus tard.",
+  network: "Stripe injoignable, recharger la page.",
+  unavailable: "Stripe indisponible, recharger la page.",
+  bad_response: "aucune configuration par défaut trouvée.",
+};
+
+/** Card on, Link off in the default configuration of the account behind the key. */
+function paymentMethodsCheck(reading: PaymentMethodsReading): ReadinessCheck {
+  const base = { id: "payment_methods", label: "Moyens de paiement Stripe : carte seule, Link désactivé", required: true };
+  if (reading.status === "no_key") return { ...base, ok: false, detail: "Non vérifiable : aucune clé Stripe valide sur ce déploiement." };
+  if (reading.status === "unreadable") return { ...base, ok: false, detail: `Non vérifiable : ${READ_ERROR[reading.category] ?? `erreur Stripe (${reading.category}).`}` };
+  const { card, link, others } = reading.settings;
+  const account = reading.mode === "live" ? "Compte live" : "Compte test";
+  const parts = [
+    card ? "carte activée" : "carte désactivée",
+    link ? "Link activé (à désactiver dans Stripe : Paramètres > Moyens de paiement)" : "Link désactivé",
+    ...(others.length > 0 ? [`autres moyens actifs, non proposés par le site : ${others.join(", ")}`] : []),
+  ];
+  return { ...base, ok: card && !link, detail: `${account} : ${parts.join(" ; ")}.` };
+}
+
 const sellable = (p: Product) =>
   !p.isDemo && p.variants.some((v) => v.active && v.priceCents !== null && (v.stockMode === "made_to_order" || (v.stock ?? 0) > 0));
 
 export function readinessChecks(input: ReadinessInput): ReadinessCheck[] {
   const enabledZones = input.shipping.zones.filter((z) => z.enabled);
-  const zonesWithRate = enabledZones.filter((z) => input.shipping.rates.some((r) => r.enabled && r.zone === z.code));
-  const zonesWithoutRate = enabledZones.filter((z) => !zonesWithRate.includes(z));
+  const flatRateOk = isValidFlatRate(input.shipping.flatRateCents);
   const real = input.listed.filter(sellable);
   const demo = input.listed.filter((p) => p.isDemo);
   const emailOk = input.email.mode === "resend" && input.email.missing.length === 0;
@@ -89,6 +115,7 @@ export function readinessChecks(input: ReadinessInput): ReadinessCheck[] {
       detail: input.webhookSecretSet ? "Configuré (à créer à nouveau pour le compte live)." : "Absent ou invalide.",
       required: true,
     },
+    paymentMethodsCheck(input.paymentMethods),
     {
       id: "email",
       label: "E-mails transactionnels (Resend)",
@@ -110,11 +137,11 @@ export function readinessChecks(input: ReadinessInput): ReadinessCheck[] {
     },
     {
       id: "shipping",
-      label: "Zones et tarifs d'expédition",
-      ok: zonesWithRate.length > 0 && zonesWithoutRate.length === 0,
+      label: "Frais de port et zone de livraison",
+      ok: flatRateOk && enabledZones.length > 0,
       detail: [
-        zonesWithRate.length > 0 ? `Avec tarif : ${zonesWithRate.map((z) => z.code).join(", ")}.` : "Aucune zone ouverte avec un tarif actif.",
-        ...(zonesWithoutRate.length > 0 ? [`Ouvertes sans tarif : ${zonesWithoutRate.map((z) => z.code).join(", ")}.`] : []),
+        flatRateOk ? `Forfait : ${formatPrice(input.shipping.flatRateCents)} par commande.` : "Forfait invalide.",
+        enabledZones.length > 0 ? `Livraison : ${enabledZones.map((z) => z.code).join(", ")}.` : "Aucune zone de livraison ouverte.",
       ].join(" "),
       required: true,
     },

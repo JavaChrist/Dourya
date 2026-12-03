@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { SESSION_COOKIE_NAMES } from "@/lib/auth/config";
+import { signInNext } from "@/lib/auth/redirect";
 
 /**
  * Optimistic check only: no session cookie at all -> sign-in page.
@@ -18,7 +19,8 @@ export function proxy(request: NextRequest) {
     url.pathname = "/admin/connexion";
   } else {
     url.pathname = "/connexion";
-    url.searchParams.set("next", pathname + search);
+    const next = signInNext(pathname + search);
+    if (next) url.searchParams.set("next", next);
   }
   return NextResponse.redirect(url);
 }

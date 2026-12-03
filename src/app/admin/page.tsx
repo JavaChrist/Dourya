@@ -6,6 +6,7 @@ import { MarkDoneButton } from "@/components/admin/MarkDoneButton";
 import { Card, formatDate, secondaryButton } from "@/components/account/ui";
 import { listDataRequests } from "@/lib/account/repository";
 import { signOutAction } from "@/lib/auth/actions";
+import { SignOutForm } from "@/components/account/SignOutForm";
 import { requireAdmin } from "@/lib/auth/dal";
 
 export const metadata: Metadata = { title: "Tableau de bord" };
@@ -24,13 +25,13 @@ async function AdminContent() {
           <h1 className="font-display text-4xl font-semibold text-pink-strong">Administration</h1>
           <p className="mt-1 text-ink-muted">Session : {admin.email}</p>
         </div>
-        <form action={signOutAction}>
+        <SignOutForm action={signOutAction}>
           <input type="hidden" name="scope" value="admin" />
           <button type="submit" className={secondaryButton}>
             <LogOut aria-hidden className="size-4" />
             Se déconnecter
           </button>
-        </form>
+        </SignOutForm>
       </div>
 
       <div className="mt-8 space-y-6">
@@ -74,7 +75,7 @@ async function AdminContent() {
         </Card>
 
         <Card title="Expédition">
-          <p className="text-ink-muted">Zones de livraison, tarifs par enveloppe et par service (poids et dimensions maximum), seuil de livraison offerte.</p>
+          <p className="text-ink-muted">Frais de port forfaitaires par commande.</p>
           <Link href="/admin/expedition" className={`${secondaryButton} mt-4`}>
             Régler l&apos;expédition
           </Link>

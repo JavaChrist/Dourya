@@ -5,6 +5,7 @@ import { ShippingSettingsForm } from "@/components/admin/ShippingSettingsForm";
 import { AdminHeader } from "@/components/admin/catalog/shared";
 import { requireAdmin } from "@/lib/auth/dal";
 import { catalogAdminEnabled } from "@/lib/catalog/admin-gate";
+import { formatPrice } from "@/lib/format";
 import { getShippingSettings, shippingSettingsUpdatedAt } from "@/lib/orders/repository";
 
 export const metadata: Metadata = { title: "Expédition" };
@@ -19,11 +20,11 @@ async function ShippingContent() {
       <div className="mt-8 space-y-6">
         <Card title="Comment ça marche">
           <p className="text-ink-muted">
-            Au panier, le client ne voit que les tarifs actifs d&apos;une zone ouverte dans lesquels son colis tient (poids des articles + emballage, épaisseur, longueur, largeur).
-            Le moins cher apparaît en premier. Aucun prix n&apos;est proposé par défaut : sans tarif actif, la commande reste impossible. Le paiement reste fermé tant que vous ne
-            l&apos;ouvrez pas.
+            Chaque commande paie les mêmes frais de port, quel que soit son contenu : {formatPrice(settings.flatRateCents)} aujourd&apos;hui. Le montant est affiché au client
+            avant qu&apos;il valide sa commande et recalculé par le serveur au paiement. La livraison est proposée en France métropolitaine, Corse comprise. Il n&apos;y a pas
+            de livraison offerte.
           </p>
-          <p className="mt-2 text-sm text-ink-muted">Dernier enregistrement : {updatedAt ? formatDate(updatedAt) : "jamais (réglages par défaut)"}.</p>
+          <p className="mt-2 text-sm text-ink-muted">Dernier enregistrement : {updatedAt ? formatDate(updatedAt) : "jamais (montant par défaut)"}.</p>
         </Card>
         {open ? (
           <ShippingSettingsForm settings={settings} />

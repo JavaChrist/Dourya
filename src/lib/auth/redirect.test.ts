@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { postSignInPath, safeNext } from "./redirect";
+import { postSignInPath, safeNext, signInNext } from "./redirect";
 
 describe("safeNext (open redirect protection)", () => {
   it("keeps a same-site relative path", () => {
@@ -8,19 +8,35 @@ describe("safeNext (open redirect protection)", () => {
   });
   it.each(["https://evil.example", "//evil.example", "/\\evil.example", "\\\\evil", "javascript:alert(1)", "mon-compte", "", "/\u0000x", "/a\\b"])(
     "rejects %j",
-    (value) => expect(safeNext(value)).toBe("/mon-compte"),
+    (value) => expect(safeNext(value)).toBe("/"),
   );
   it("falls back on null and very long values", () => {
-    expect(safeNext(null)).toBe("/mon-compte");
-    expect(safeNext("/" + "a".repeat(600))).toBe("/mon-compte");
+    expect(safeNext(null)).toBe("/");
+    expect(safeNext("/" + "a".repeat(600))).toBe("/");
+  });
+});
+
+describe("signInNext (which page to come back to)", () => {
+  it("drops the bare account entry: the customer lands on the home page", () => {
+    expect(signInNext("/mon-compte")).toBeNull();
+    expect(signInNext("/mon-compte/")).toBeNull();
+  });
+  it("keeps deeper pages", () => {
+    expect(signInNext("/mon-compte/commandes/abc")).toBe("/mon-compte/commandes/abc");
+    expect(signInNext("/mon-compte/abonnement")).toBe("/mon-compte/abonnement");
+    expect(signInNext("/mon-compte?onglet=1")).toBe("/mon-compte?onglet=1");
   });
 });
 
 describe("postSignInPath (admin recognised by its role)", () => {
-  it("customer: the safe next path, /mon-compte by default", () => {
-    expect(postSignInPath("customer")).toBe("/mon-compte");
+  it("customer: the safe next path, the home page by default", () => {
+    expect(postSignInPath("customer")).toBe("/");
+    expect(postSignInPath("customer", "")).toBe("/");
     expect(postSignInPath("customer", "/panier")).toBe("/panier");
-    expect(postSignInPath("customer", "https://evil.test")).toBe("/mon-compte");
+    expect(postSignInPath("customer", "/mon-compte/commandes")).toBe("/mon-compte/commandes");
+    expect(postSignInPath("customer", "/infos/mail-club")).toBe("/infos/mail-club");
+    expect(postSignInPath("customer", "https://evil.test")).toBe("/");
+    expect(postSignInPath("customer", "//evil.test")).toBe("/");
   });
 
   it("admin from the normal page: /admin, or the admin page asked for", () => {
