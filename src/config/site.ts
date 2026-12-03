@@ -81,8 +81,11 @@ export function buildNav(categories: Category[], limit = Infinity): NavItem[] {
   ];
 }
 
-/** Copyright holder shown in the footer. */
-export const copyrightHolder = "JavaChrist";
+/** Copyright holder shown in the footer: the brand. */
+export const copyrightHolder = "DOURYA";
+
+/** Discreet site credit in the footer, under the copyright. */
+export const siteCredit = { label: "Site réalisé par JavaChrist", href: "https://javachrist.fr" };
 
 /** Official accounts given by DOURYA (tracking parameters removed). */
 export const socialLinks: SocialLink[] = [

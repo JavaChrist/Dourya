@@ -35,7 +35,7 @@ export default function MentionsLegalesPage() {
       <H2 id="hebergement">Hébergement</H2>
       <List>
         <li>
-          <strong>Site web</strong> : Vercel Inc., 440 N Barranca Ave #4133, Covina, CA 91723, États-Unis.{" "}
+          <strong>Site web</strong> : Vercel Inc., 440 N Barranca Ave #4133, Covina, CA 91723, États-Unis. Téléphone : +1 559 288 7060.{" "}
           <External href="https://vercel.com">vercel.com</External>
         </li>
         <li>

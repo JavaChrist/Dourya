@@ -7,4 +7,5 @@
 ## Notes pour l'équipe (à ne pas publier)
 
 - Il n'existe pas de formulaire de contact : la page ne contient que des coordonnées. Un formulaire serait un développement séparé (anti-spam, stockage, RGPD).
+- Informations administratives centralisées : `docs/ADMINISTRATIF.md`.
 - Coordonnées : `src/config/legal.ts`. Réseaux sociaux : `socialLinks` dans `src/config/site.ts`.

@@ -6,7 +6,8 @@
 
 ## Notes pour l'équipe (à ne pas publier)
 
+- Informations administratives (identité, SIREN, prestataires, démarches ouvertes) : `docs/ADMINISTRATIF.md`.
 - SIREN : vide dans `src/config/legal.ts` tant qu'il n'est pas attribué. La page affiche « en cours d'attribution » et « Prêt à ouvrir » bloque l'ouverture (contrôle `siren`).
-- Hébergeur Vercel : adresse tirée de la politique de confidentialité officielle de Vercel. Aucun numéro de téléphone public trouvé (contact : vercel.com/contact). La LCEN demande le téléphone de l'hébergeur : à compléter si Vercel en publie un.
+- Hébergeur Vercel : adresse et téléphone publiés. Sources, et réserve sur le numéro (celui de l'agent désigné de Vercel), dans `docs/ADMINISTRATIF.md`.
 - Fan-art : aucune mention publiée. Voir `docs/validation-lizzie.md` avant d'affirmer quoi que ce soit.
 - Article exact de la LCEN (numérotation revue par la loi SREN de 2024) : à vérifier.

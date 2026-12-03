@@ -9,6 +9,7 @@ import { startSessionAction } from "@/lib/auth/actions";
 import { clientAuth } from "@/lib/firebase/client";
 import { googleSignInErrorMessage } from "@/lib/firebase/auth-errors";
 import { Notice } from "./FormParts";
+import { useResetOnLeave } from "./useResetOnLeave";
 
 const SERVER_ERRORS = {
   credentials: "La connexion avec Google n'a pas abouti. Réessayez plus tard.",
@@ -41,6 +42,12 @@ export function GoogleButton({ next, disabled }: { next?: string; disabled?: boo
   const { signedIn } = useCart();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // A successful sign-in navigates away with the spinner on; the page stays in a
+  // hidden <Activity> and would show it again after sign-out. Reset when leaving.
+  useResetOnLeave(() => {
+    setPending(false);
+    setError(null);
+  });
 
   async function onClick() {
     setError(null);
