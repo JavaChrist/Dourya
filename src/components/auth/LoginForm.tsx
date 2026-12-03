@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState, useSyncExternalStore, type FormEvent } from "react";
 import { sendEmailVerification, signInWithEmailAndPassword, signOut } from "firebase/auth";
+import { useCart } from "@/components/cart/CartProvider";
 import { startSessionAction } from "@/lib/auth/actions";
 import type { SessionScope } from "@/lib/auth/config";
 import { clientAuth, isClientAuthConfigured } from "@/lib/firebase/client";
@@ -45,6 +46,7 @@ const VERIFICATION_NOTICES = {
  */
 export function LoginForm({ scope }: { scope: SessionScope }) {
   const router = useRouter();
+  const { signedIn } = useCart();
   const params = useSearchParams();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -99,6 +101,7 @@ export function LoginForm({ scope }: { scope: SessionScope }) {
         return;
       }
       if (scope === "admin") rememberAdminEmail(email);
+      signedIn();
       router.replace(result.redirectTo);
       router.refresh();
     } catch (err) {

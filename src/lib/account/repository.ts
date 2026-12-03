@@ -2,6 +2,7 @@ import "server-only";
 import { FieldValue, Timestamp, type DocumentData } from "firebase-admin/firestore";
 import { accountConfig } from "@/config/commerce";
 import type { Order } from "@/lib/commerce-types";
+import { getAccountCart } from "@/lib/cart/account-cart";
 import { adminDb } from "@/lib/firebase/admin-db";
 import { listUserDeliveries, listUserSubscriptions } from "@/lib/subscriptions/repository";
 import type { AddressInput } from "./validation";
@@ -12,6 +13,7 @@ import type { AddressInput } from "./validation";
  *
  * users/{uid}                       profile, consents (no role: roles are custom claims)
  * users/{uid}/addresses/{id}        up to accountConfig.maxAddresses
+ * users/{uid}/cart/current          account cart (lib/cart/account-cart.ts)
  * orders/{id}                       customerUid set for account orders (Lot 4)
  * dataRequests/{id}                 export / deletion requests, handled by the admin
  * The export also carries the Mail Club subscriptions and packs (with their delivery address).
@@ -213,9 +215,10 @@ function omit<T extends object, K extends keyof T>(value: T, key: K): Omit<T, K>
 
 /** Everything stored about the user (GDPR right of access / portability). */
 export async function exportUserData(uid: string, email: string) {
-  const [profile, addresses, ordersSnap, requests, mailClubSubscriptions, mailClubPacks] = await Promise.all([
+  const [profile, addresses, cart, ordersSnap, requests, mailClubSubscriptions, mailClubPacks] = await Promise.all([
     getProfile(uid, email),
     listAddresses(uid),
+    getAccountCart(uid),
     adminDb().collection("orders").where("customerUid", "==", uid).get(),
     listOwnDataRequests(uid),
     listUserSubscriptions(uid, null),
@@ -225,6 +228,7 @@ export async function exportUserData(uid: string, email: string) {
     exportedAt: new Date().toISOString(),
     account: { uid, ...profile },
     addresses: addresses.map((a) => omit(a, "id")),
+    cart,
     orders: ordersSnap.docs.map((d) => toOrder(d.id, d.data())),
     dataRequests: requests.map((r) => omit(r, "uid")),
     mailClub: {

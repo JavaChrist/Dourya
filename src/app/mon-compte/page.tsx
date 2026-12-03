@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { LayoutDashboard, LogOut, MonitorSmartphone } from "lucide-react";
 import { ConsentForm, ProfileForm } from "@/components/account/ProfileForms";
+import { SignOutForm } from "@/components/account/SignOutForm";
 import { Card, formatDate, secondaryButton } from "@/components/account/ui";
 import { getProfile } from "@/lib/account/repository";
 import { signOutAction, signOutEverywhereAction } from "@/lib/auth/actions";
@@ -30,18 +31,18 @@ async function ProfileContent() {
       </Card>
       <Card title="Connexion">
         <div className="flex flex-wrap gap-3">
-          <form action={signOutAction}>
+          <SignOutForm action={signOutAction}>
             <button type="submit" className={secondaryButton}>
               <LogOut aria-hidden className="size-4" />
               Se déconnecter
             </button>
-          </form>
-          <form action={signOutEverywhereAction}>
+          </SignOutForm>
+          <SignOutForm action={signOutEverywhereAction}>
             <button type="submit" className={secondaryButton}>
               <MonitorSmartphone aria-hidden className="size-4" />
               Se déconnecter de tous les appareils
             </button>
-          </form>
+          </SignOutForm>
         </div>
         <p className="mt-3 text-sm text-ink-muted">
           Pour changer de mot de passe, déconnectez-vous puis utilisez « Mot de passe oublié » sur la page de connexion.

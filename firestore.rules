@@ -28,6 +28,12 @@ service cloud.firestore {
         allow read: if isOwner(uid) || isAdmin();
         allow write: if false;
       }
+
+      // Account cart (users/{uid}/cart/current), written by the server only.
+      match /cart/{cartId} {
+        allow read: if isOwner(uid) || isAdmin();
+        allow write: if false;
+      }
     }
 
     // Orders (written by the server in lot 4). A customer reads only her own orders.

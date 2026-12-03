@@ -21,6 +21,7 @@ beforeEach(async () => {
     const db = ctx.firestore();
     await setDoc(doc(db, "users/alice"), { email: ALICE.email });
     await setDoc(doc(db, "users/alice/addresses/a1"), { city: "Paris" });
+    await setDoc(doc(db, "users/alice/cart/current"), { items: [{ productId: "p1", variantId: "v1", quantity: 1 }] });
     await setDoc(doc(db, "users/bob"), { email: BOB.email });
     await setDoc(doc(db, "orders/o-alice"), { customerUid: "alice", totalCents: 1000 });
     await setDoc(doc(db, "orders/o-bob"), { customerUid: "bob", totalCents: 2000 });
@@ -38,11 +39,14 @@ describe("firestore.rules: profile and addresses", () => {
   it("a customer reads her own profile and addresses", async () => {
     await assertSucceeds(getDoc(doc(as("alice", ALICE), "users/alice")));
     await assertSucceeds(getDoc(doc(as("alice", ALICE), "users/alice/addresses/a1")));
+    await assertSucceeds(getDoc(doc(as("alice", ALICE), "users/alice/cart/current")));
   });
 
   it("a customer cannot read another customer's profile or addresses", async () => {
     await assertFails(getDoc(doc(as("bob", BOB), "users/alice")));
     await assertFails(getDoc(doc(as("bob", BOB), "users/alice/addresses/a1")));
+    await assertFails(getDoc(doc(as("bob", BOB), "users/alice/cart/current")));
+    await assertFails(getDoc(doc(env.unauthenticatedContext().firestore(), "users/alice/cart/current")));
   });
 
   it("an unverified account and a visitor read nothing", async () => {
@@ -54,6 +58,8 @@ describe("firestore.rules: profile and addresses", () => {
     await assertFails(setDoc(doc(as("alice", ALICE), "users/alice"), { email: "x" }));
     await assertFails(setDoc(doc(as("alice", ALICE), "users/alice"), { role: "admin" }));
     await assertFails(setDoc(doc(as("alice", ALICE), "users/alice/addresses/a2"), { city: "Lyon" }));
+    await assertFails(setDoc(doc(as("alice", ALICE), "users/alice/cart/current"), { items: [] }));
+    await assertFails(setDoc(doc(as("bob", BOB), "users/alice/cart/current"), { items: [] }));
     await assertFails(setDoc(doc(as("admin", ADMIN), "users/alice"), { email: "x" }));
   });
 

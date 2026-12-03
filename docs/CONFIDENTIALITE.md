@@ -85,8 +85,10 @@ DOURYA n'utilise **aucun cookie publicitaire ni outil de mesure d'audience**. Au
 | Nom | Type | Usage | Durée |
 | --- | --- | --- | --- |
 | `__Host-dourya_session` | Cookie strictement nécessaire | Vous garder connecté(e) à votre compte | 5 jours |
-| `dourya-cart-v2` | Stockage local du navigateur | Garder votre panier (identifiants des articles et quantités, aucune donnée personnelle) | Jusqu'à ce que vous vidiez le panier ou les données du navigateur |
+| `dourya-cart-guest-v1` | Stockage local du navigateur | Garder le panier d'un visiteur non connecté (identifiants des articles, quantités et textes de personnalisation) | Jusqu'à ce que vous vidiez le panier ou les données du navigateur, ou jusqu'à votre connexion : le panier est alors ajouté à celui de votre compte puis retiré du navigateur |
 | `dourya:admin-email` | Stockage local du navigateur | Espace d'administration seulement : retenir l'e-mail de connexion de l'équipe | Jusqu'à suppression |
+
+Quand vous êtes connecté(e), votre panier est enregistré avec votre compte (identifiants des articles, quantités et textes de personnalisation) pour être retrouvé sur tous vos appareils. Il est supprimé avec votre compte.
 
 La connexion avec Google ouvre une fenêtre Google, soumise à la politique de confidentialité de Google.
 
@@ -129,7 +131,7 @@ Les sauvegardes et les journaux de nos prestataires suivent leurs propres durée
 Vous disposez des droits d'accès, de rectification, d'effacement, de limitation, d'opposition et de portabilité, ainsi que du droit de définir des directives sur le sort de vos données après votre décès.
 
 - **Rectification** : depuis *Mon compte* (nom, adresses).
-- **Accès et portabilité** : *Mon compte → Mes données → Exporter mes données*. Le fichier comprend votre profil, vos adresses, vos commandes, vos demandes et, le cas échéant, votre abonnement Mail Club et vos packs.
+- **Accès et portabilité** : *Mon compte → Mes données → Exporter mes données*. Le fichier comprend votre profil, vos adresses, votre panier, vos commandes, vos demandes et, le cas échéant, votre abonnement Mail Club et vos packs.
 - **Effacement** : *Mon compte → Mes données → Supprimer mon compte*, ou par e-mail à contact@dourya.fr. La demande est traitée par DOURYA dans un délai d'un mois au plus. Les données que la loi impose de garder (pièces comptables) sont conservées pour la durée légale, à l'écart. Un abonnement Mail Club en cours est résilié avant la suppression.
 - **Newsletter** : retrait du consentement à tout moment depuis votre compte ou le lien de désinscription.
 - **Changement d'adresse Mail Club** : écrivez à contact@dourya.fr avant la préparation du pack suivant. [À confirmer par DOURYA : procédure de mise à jour de l'adresse côté Stripe.]
@@ -149,7 +151,7 @@ Version du [À compléter : date de publication]. DOURYA peut modifier cette pol
 
 ## Notes techniques (pour l'équipe, à ne pas publier)
 
-- Collections Firestore : `users` (profil, `consents.newsletter`), `users/{uid}/addresses`, `orders` (+ `events`), `checkoutAttempts`, `dataRequests`, `withdrawals`, `subscriptions`, `mailClubDeliveries`, `mailClubPacks`, `emailLog`, `emailSuppressions`, `emailTemplates`, `inventory`, `settings`, `rateLimits`.
+- Collections Firestore : `users` (profil, `consents.newsletter`), `users/{uid}/addresses`, `users/{uid}/cart` (panier du compte), `orders` (+ `events`), `checkoutAttempts`, `dataRequests`, `withdrawals`, `subscriptions`, `mailClubDeliveries`, `mailClubPacks`, `emailLog`, `emailSuppressions`, `emailTemplates`, `inventory`, `settings`, `rateLimits`.
 - TTL : `emailLog` (90 j) et `rateLimits` portent `expiresAt`. La purge n'a lieu que si la politique TTL Firestore est activée sur ces deux groupes (voir `docs/ARCHITECTURE.md`). **À vérifier dans la console Firestore avant publication**, sinon la mention « suppression automatique » est fausse.
 - Mail Club : adresse collectée par Stripe Checkout (`shipping_address_collection`, FR seulement, Stripe ne filtre pas les codes postaux), copiée dans `subscriptions/{id}.shipping` puis figée dans `mailClubDeliveries/{invoiceId}.shipping` au paiement. Un code postal 97/98 saisi avec le pays FR est signalé dans l'admin Mail Club.
 - `checkoutAttempts` : tentatives de paiement Boutique, avec expiration Stripe. Pas de purge automatique : [à décider].

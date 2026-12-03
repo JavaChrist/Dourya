@@ -59,7 +59,7 @@ export function AddToCart({
   personalisation?: PersonalisationOption;
 }) {
   const id = useId();
-  const { add } = useCart();
+  const { add, ready } = useCart();
   const selection = useModelSelection();
   // Several models or options: the customer must pick one, nothing is pre-selected.
   const choose = variants.length > 1;
@@ -87,7 +87,7 @@ export function AddToCart({
 
   function submit() {
     setAdded(null);
-    if (!variant?.purchasable) return;
+    if (!variant?.purchasable || !ready) return;
     if (persoText) {
       if (persoText.length > personalisation!.maxLength) {
         setError(`${personalisation!.maxLength} caractères maximum.`);
@@ -217,7 +217,7 @@ export function AddToCart({
 
       <button
         type="submit"
-        disabled={!variant?.purchasable}
+        disabled={!variant?.purchasable || !ready}
         className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-button px-6 font-display text-lg font-semibold text-button-ink shadow-[0_3px_0_rgba(43,18,32,0.25)] transition hover:brightness-95 disabled:cursor-not-allowed disabled:bg-ink/10 disabled:text-ink/60 disabled:shadow-none"
       >
         <ShoppingBag aria-hidden className="size-5" />
