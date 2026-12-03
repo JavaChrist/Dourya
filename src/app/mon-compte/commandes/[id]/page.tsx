@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
-import { ORDER_STATUS_LABEL } from "@/components/account/orderStatus";
 import { Card, formatDate, secondaryButton } from "@/components/account/ui";
+import { lineTitle } from "@/lib/account/order-view";
 import { getOrderForCustomer } from "@/lib/account/repository";
 import { requireUser } from "@/lib/auth/dal";
 import { formatPrice } from "@/lib/format";
@@ -20,15 +20,19 @@ async function OrderContent({ params }: { params: PageProps<"/mon-compte/command
   const [withdrawal, eligible] = await Promise.all([getWithdrawal("order", id), lookupOrderForWithdrawal(id, { uid: user.uid })]);
   return (
     <Card title={`Commande du ${formatDate(order.createdAt)}`}>
-      <p className="font-semibold text-ink">{ORDER_STATUS_LABEL[order.status] ?? order.status}</p>
+      <p className="font-semibold text-ink">{order.statusLabel}</p>
       <ul className="mt-4 divide-y divide-secondary/30">
         {order.lines.map((l, i) => (
           <li key={i} className="flex justify-between gap-4 py-2">
             <span>
-              {l.quantity} × {l.name}
-              {l.personalisation && <span className="block text-sm text-ink-muted">« {l.personalisation} »</span>}
+              {l.quantity} × {lineTitle(l)}
+              {l.personalisation && (
+                <span className="block text-sm text-ink-muted">
+                  {l.personalisation.label} : « {l.personalisation.text} »
+                </span>
+              )}
             </span>
-            <span className="font-bold">{formatPrice(l.unitPriceCents * l.quantity)}</span>
+            <span className="font-bold">{formatPrice(l.totalCents)}</span>
           </li>
         ))}
       </ul>

@@ -93,6 +93,18 @@ describe("placeOrder", () => {
     expect(Object.keys((res as { fieldErrors: object }).fieldErrors).sort()).toEqual(["acceptTerms", "email"]);
   });
 
+  it("signed-in customer: the order takes the account e-mail, whatever the form sends", async () => {
+    const stripe = fakeStripe();
+    const customer = { uid: "uid_compte", email: "Compte@Example.test" };
+    expect(await placeOrder(order({ email: "autre@example.test" }), deps(stripe, { customer }))).toMatchObject({ kind: "redirect" });
+    expect(await getOrder(await onlyOrderId())).toMatchObject({ customerUid: "uid_compte", email: "compte@example.test" });
+  });
+
+  it("guest: the order takes the e-mail typed in the form", async () => {
+    expect(await placeOrder(order({ email: " Invite@Example.test " }), deps(fakeStripe()))).toMatchObject({ kind: "redirect" });
+    expect(await getOrder(await onlyOrderId())).toMatchObject({ customerUid: null, email: "invite@example.test" });
+  });
+
   it("gate: demo products, live key and missing key", async () => {
     expect(await placeOrder(order(), deps(fakeStripe(), { products: [product({ isDemo: true })] }))).toMatchObject({ code: "demo_products" });
     expect(await placeOrder(order(), deps(fakeStripe("live")))).toMatchObject({ code: "live_refused" });

@@ -46,7 +46,8 @@ function forgetAttempt() {
   }
 }
 
-export function CheckoutForm({ defaultEmail }: { defaultEmail: string }) {
+/** accountEmail: e-mail of the signed-in account, shown read-only (the server uses it whatever the form sends). null = guest, free input. */
+export function CheckoutForm({ accountEmail }: { accountEmail: string | null }) {
   const { items, ready } = useCart();
   const [state, setState] = useState<State>({ kind: "loading" });
   const [country, setCountry] = useState<string>(accountConfig.addressCountries[0]?.code ?? "FR");
@@ -141,7 +142,20 @@ export function CheckoutForm({ defaultEmail }: { defaultEmail: string }) {
         <section aria-labelledby="checkout-contact" className="rounded-lg bg-white p-5 ring-1 ring-secondary/30 sm:p-6">
           <h2 id="checkout-contact" className="font-display text-2xl font-semibold text-ink">Contact</h2>
           <div className="mt-4">
-            <Field id="email" label="Adresse e-mail" type="email" autoComplete="email" required defaultValue={defaultEmail} error={errors.email} hint="Pour la confirmation et le suivi de la commande." />
+            {accountEmail ? (
+              <Field
+                id="email"
+                label="Adresse e-mail"
+                type="email"
+                readOnly
+                aria-readonly
+                value={accountEmail}
+                error={errors.email}
+                hint="L'adresse de votre compte : la confirmation et le suivi de la commande y sont envoyés."
+              />
+            ) : (
+              <Field id="email" label="Adresse e-mail" type="email" autoComplete="email" required error={errors.email} hint="Pour la confirmation et le suivi de la commande." />
+            )}
           </div>
         </section>
 

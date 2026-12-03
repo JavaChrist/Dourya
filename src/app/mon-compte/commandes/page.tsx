@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { ChevronRight, Package } from "lucide-react";
-import { ORDER_STATUS_LABEL } from "@/components/account/orderStatus";
 import { Card, formatDate } from "@/components/account/ui";
 import { ButtonLink } from "@/components/ui/ButtonLink";
 import { listOrders } from "@/lib/account/repository";
@@ -33,7 +32,7 @@ async function OrdersContent() {
             <span className="min-w-0 flex-1">
               <span className="block font-semibold">Commande du {formatDate(o.createdAt)}</span>
               <span className="block text-sm text-ink-muted">
-                {ORDER_STATUS_LABEL[o.status] ?? o.status} · {o.itemCount} article{o.itemCount > 1 ? "s" : ""}
+                {o.statusLabel} · {o.itemCount} article{o.itemCount > 1 ? "s" : ""}
               </span>
             </span>
             <span className="font-bold">{formatPrice(o.totalCents)}</span>

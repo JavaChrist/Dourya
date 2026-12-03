@@ -1,7 +1,7 @@
 import "server-only";
 import { FieldValue, Timestamp, type DocumentData } from "firebase-admin/firestore";
 import { accountConfig } from "@/config/commerce";
-import type { Order } from "@/lib/commerce-types";
+import { toCustomerOrder, type CustomerOrder } from "./order-view";
 import { getAccountCart } from "@/lib/cart/account-cart";
 import { adminDb } from "@/lib/firebase/admin-db";
 import { listUserDeliveries, listUserSubscriptions, listUserValidatedAddresses } from "@/lib/subscriptions/repository";
@@ -142,32 +142,20 @@ export async function deleteAddress(uid: string, id: string): Promise<void> {
   await users().doc(uid).collection("addresses").doc(id).delete();
 }
 
-export type OrderSummary = Pick<Order, "id" | "status" | "totalCents"> & { createdAt: string | null; itemCount: number };
+export type OrderSummary = Pick<CustomerOrder, "id" | "statusLabel" | "totalCents" | "createdAt"> & { itemCount: number };
 
-function toOrder(id: string, d: DocumentData): Order {
-  return {
-    id,
-    customerUid: d.customerUid,
-    email: d.email,
-    lines: Array.isArray(d.lines) ? d.lines : [],
-    shippingCents: d.shippingCents ?? 0,
-    totalCents: d.totalCents ?? 0,
-    status: d.status,
-    shippingAddress: d.shippingAddress,
-    createdAt: iso(d.createdAt) ?? "",
-  };
-}
+const toOrder = (id: string, d: DocumentData): CustomerOrder => toCustomerOrder(id, d, iso(d.createdAt));
 
 export async function listOrders(uid: string): Promise<OrderSummary[]> {
   const snap = await adminDb().collection("orders").where("customerUid", "==", uid).orderBy("createdAt", "desc").limit(50).get();
   return snap.docs.map((doc) => {
     const o = toOrder(doc.id, doc.data());
-    return { id: o.id, status: o.status, totalCents: o.totalCents, createdAt: o.createdAt || null, itemCount: o.lines.reduce((n, l) => n + l.quantity, 0) };
+    return { id: o.id, statusLabel: o.statusLabel, totalCents: o.totalCents, createdAt: o.createdAt, itemCount: o.lines.reduce((n, l) => n + l.quantity, 0) };
   });
 }
 
 /** Returns null when the order does not exist OR belongs to someone else (same answer: nothing is revealed). */
-export async function getOrderForCustomer(uid: string, orderId: string): Promise<Order | null> {
+export async function getOrderForCustomer(uid: string, orderId: string): Promise<CustomerOrder | null> {
   if (!/^[A-Za-z0-9_-]{1,64}$/.test(orderId)) return null;
   const snap = await adminDb().collection("orders").doc(orderId).get();
   if (!snap.exists || snap.get("customerUid") !== uid) return null;
