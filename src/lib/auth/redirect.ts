@@ -2,7 +2,7 @@
  * Validates the `next` parameter after sign-in: only a same-site relative path,
  * so a crafted link can never send the user to another site (open redirect).
  */
-export function safeNext(value: string | null | undefined, fallback = "/mon-compte"): string {
+export function safeNext(value: string | null | undefined, fallback = "/"): string {
   if (!value || typeof value !== "string") return fallback;
   if (value.length > 512) return fallback;
   if (!value.startsWith("/") || value.startsWith("//") || value.startsWith("/\\")) return fallback;
@@ -17,10 +17,21 @@ export function safeNext(value: string | null | undefined, fallback = "/mon-comp
 }
 
 /**
+ * The `next` worth keeping when a page asks for a sign-in. The bare account
+ * entry (/mon-compte, the header icon) is not one: after signing in, the
+ * customer lands on the home page. Deeper pages (an order, the subscription,
+ * the data page) are kept so the customer comes back to them.
+ */
+export function signInNext(path: string): string | null {
+  return path === "/mon-compte" || path === "/mon-compte/" ? null : path;
+}
+
+/**
  * Where to go after a successful sign-in. An admin is recognised by the role of
  * the account (Firebase custom claim), whatever the form or the device: from the
  * normal /connexion page too, it lands on /admin (or the /admin page it asked
- * for). Customers keep the safe `next` path.
+ * for). Customers go back to the page that sent them to sign in (safe `next`,
+ * e.g. /mon-compte/commandes or /infos/mail-club), otherwise to the home page.
  */
 export function postSignInPath(role: string, next?: string | null): string {
   if (role !== "admin") return safeNext(next);
