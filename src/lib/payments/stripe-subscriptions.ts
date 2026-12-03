@@ -115,17 +115,28 @@ export function parseInvoice(body: unknown): InvoiceView {
 
 export type CreateSubscriptionCheckoutInput = {
   uid: string;
-  email: string;
+  /** Stripe customer created by this server with the address validated on dourya.fr (createCustomer). */
+  customerId: string;
   productName: string;
   priceCents: number;
-  /** ISO country codes Stripe may ship to (collected on its page). */
-  shippingCountries: readonly string[];
   successUrl: string;
   cancelUrl: string;
   idempotencyKey: string;
 };
 
+export type CreateCustomerInput = {
+  uid: string;
+  email: string;
+  /** Delivery address already validated by the server (metropolitan France). */
+  shipping: ShippingAddress;
+  idempotencyKey: string;
+};
+
+export const isCustomerId = (v: unknown): v is string => typeof v === "string" && CUSTOMER_ID.test(v);
+
 export type SubscriptionClient = {
+  /** Customer carrying the validated delivery address: Checkout then collects no address of its own. */
+  createCustomer(input: CreateCustomerInput): Promise<{ id: string }>;
   createSubscriptionCheckout(input: CreateSubscriptionCheckoutInput): Promise<SubscriptionCheckout>;
   /** The subscription a Checkout Session created (return page), or null while it is not complete. */
   getSubscriptionCheckout(sessionId: string): Promise<SubscriptionCheckoutResult>;
@@ -141,12 +152,29 @@ const EXPAND_CUSTOMER = "expand[]=customer";
 
 export function createSubscriptionClient(call: StripeCall): SubscriptionClient {
   return {
-    async createSubscriptionCheckout(input) {
+    async createCustomer(input) {
       if (!isUid(input.uid)) throw new StripeError("invalid_request", null);
+      const s = input.shipping;
+      const body = encodeForm({
+        email: input.email,
+        name: s.name,
+        shipping: {
+          name: s.name,
+          address: { line1: s.line1, ...(s.line2 ? { line2: s.line2 } : {}), postal_code: s.postalCode, city: s.city, country: s.country },
+        },
+        metadata: { uid: input.uid, kind: "mail_club" },
+      });
+      const created = obj(await call("/customers", { method: "POST", body, idempotencyKey: input.idempotencyKey }));
+      if (!created || !isCustomerId(created.id)) throw new StripeError("bad_response", null);
+      return { id: created.id };
+    },
+    async createSubscriptionCheckout(input) {
+      if (!isUid(input.uid) || !isCustomerId(input.customerId)) throw new StripeError("invalid_request", null);
+      // No shipping_address_collection: the address is the one validated on dourya.fr, carried by the customer.
       const body = encodeForm({
         mode: "subscription",
         client_reference_id: input.uid,
-        customer_email: input.email,
+        customer: input.customerId,
         locale: "fr",
         line_items: [
           {
@@ -154,7 +182,6 @@ export function createSubscriptionClient(call: StripeCall): SubscriptionClient {
             price_data: { currency: "eur", unit_amount: input.priceCents, recurring: { interval: "month" }, product_data: { name: input.productName } },
           },
         ],
-        shipping_address_collection: { allowed_countries: [...input.shippingCountries] },
         metadata: { uid: input.uid, kind: "mail_club" },
         subscription_data: { metadata: { uid: input.uid, kind: "mail_club" } },
         success_url: input.successUrl,

@@ -7,6 +7,7 @@ import { mailClubConfig } from "@/config/commerce";
 import { Notice } from "@/components/auth/FormParts";
 import { ButtonLink } from "@/components/ui/ButtonLink";
 import { SubscribeForm } from "@/components/mail-club/SubscribeForm";
+import { listAddresses } from "@/lib/account/repository";
 import { getSessionUser } from "@/lib/auth/dal";
 import { formatPrice } from "@/lib/format";
 import { LIVE_STATUSES } from "@/lib/payments/stripe-subscriptions";
@@ -24,9 +25,20 @@ export const metadata: Metadata = { title: "Mail Club", alternates: { canonical:
 
 const priceLabel = `${formatPrice(mailClubConfig.priceCents)} par mois`;
 
+/** First address of the customer's address book, to prefill the subscription form. */
+async function firstSavedAddress(uid: string) {
+  try {
+    const [a] = await listAddresses(uid);
+    return a ? { fullName: a.fullName, line1: a.line1, line2: a.line2, postalCode: a.postalCode, city: a.city, country: a.country } : undefined;
+  } catch (error) {
+    logEvent("mail_club_address_prefill_error", { code: errorCode(error) });
+    return undefined;
+  }
+}
+
 const points = [
   { icon: Gift, text: "Un pack surprise différent chaque mois." },
-  { icon: Truck, text: "Livraison incluse dans le prix, en France." },
+  { icon: Truck, text: "Livraison incluse dans le prix, en France métropolitaine (Corse comprise)." },
   { icon: CalendarClock, text: "Prélèvement chaque mois à la date anniversaire de votre abonnement." },
   { icon: XCircle, text: "Sans engagement : résiliable à tout moment depuis votre compte." },
 ];
@@ -100,6 +112,7 @@ async function MailClubLive() {
   const closed = mailClubGate(stripe, sw);
   const current = user ? await getUserSubscription(user.uid) : null;
   const subscribed = current !== null && LIVE_STATUSES.includes(current.status);
+  const defaultAddress = user && !closed && !subscribed ? await firstSavedAddress(user.uid) : undefined;
 
   return (
     <>
@@ -136,7 +149,7 @@ async function MailClubLive() {
           ) : user ? (
             <div className="space-y-4">
               {sw.test && <Notice tone="info">Mode TEST (compte de test) : paiement Stripe de test, aucun prélèvement réel.</Notice>}
-              <SubscribeForm priceLabel={priceLabel} />
+              <SubscribeForm priceLabel={priceLabel} defaultAddress={defaultAddress} />
             </div>
           ) : (
             <div className="space-y-4">

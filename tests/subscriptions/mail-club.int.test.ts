@@ -4,7 +4,7 @@ import { handleStripeWebhook } from "@/lib/checkout/service";
 import { adminDb } from "@/lib/firebase/admin-db";
 import type { StripeAccess } from "@/lib/payments/stripe";
 import { StripeError, type StripeClient } from "@/lib/payments/stripe-client";
-import type { CreateSubscriptionCheckoutInput, InvoiceView, SubscriptionClient, SubscriptionView } from "@/lib/payments/stripe-subscriptions";
+import type { CreateCustomerInput, CreateSubscriptionCheckoutInput, InvoiceView, SubscriptionClient, SubscriptionView } from "@/lib/payments/stripe-subscriptions";
 import { getUserSubscription, listDeliveries, listUserDeliveries, markDeliverySent } from "@/lib/subscriptions/repository";
 import { cancelMailClub, confirmMailClubReturn, handleSubscriptionEvent, startMailClub } from "@/lib/subscriptions/service";
 
@@ -43,8 +43,18 @@ function fakeBilling() {
   const invoices = new Map<string, InvoiceView>();
   const sessions = new Map<string, { uid: string | null; subscriptionId: string | null; complete: boolean }>();
   const created: CreateSubscriptionCheckoutInput[] = [];
+  const customers: CreateCustomerInput[] = [];
+  const customerIds = new Map<string, string>();
   const notFound = () => new StripeError("not_found", 404);
   const client: SubscriptionClient = {
+    async createCustomer(input) {
+      // Same idempotency key, same customer (as Stripe does).
+      if (!customerIds.has(input.idempotencyKey)) {
+        customers.push(input);
+        customerIds.set(input.idempotencyKey, `cus_test${customerIds.size + 1}`);
+      }
+      return { id: customerIds.get(input.idempotencyKey)! };
+    },
     async createSubscriptionCheckout(input) {
       created.push(input);
       return { id: "cs_test_sub1", url: "https://checkout.stripe.com/c/pay/cs_test_sub1" };
@@ -78,7 +88,7 @@ function fakeBilling() {
     },
   };
   const access: StripeAccess = { client: {} as StripeClient, mode: "test", subscriptions: client };
-  return { client, access, subs, invoices, sessions, created };
+  return { client, access, subs, invoices, sessions, created, customers };
 }
 
 describe("Mail Club webhook", () => {
@@ -229,18 +239,18 @@ describe("Mail Club webhook route: key mode against event mode", () => {
 });
 
 describe("Mail Club customer flows", () => {
-  const user = { uid: "user_a", email: "client@example.test" };
+  const user = { uid: "user_a", email: "client@example.test", shipping };
 
   it("starts a subscription only when open, with the terms accepted, once", async () => {
     const b = fakeBilling();
-    expect(await startMailClub({ user, acceptTerms: true, stripe: b.access, sw: { ...OPEN, checkoutEnabled: false }, origin: ORIGIN, now: T0 })).toEqual({ kind: "closed", reason: "checkout_closed" });
-    expect(await startMailClub({ user, acceptTerms: true, stripe: { ...b.access, mode: "live" }, sw: OPEN, origin: ORIGIN, now: T0 })).toMatchObject({ kind: "closed" });
-    expect(await startMailClub({ user, acceptTerms: false, stripe: b.access, sw: OPEN, origin: ORIGIN, now: T0 })).toEqual({ kind: "terms" });
+    expect(await startMailClub({ user: { uid: user.uid, email: user.email }, shipping: user.shipping, acceptTerms: true, stripe: b.access, sw: { ...OPEN, checkoutEnabled: false }, origin: ORIGIN, now: T0 })).toEqual({ kind: "closed", reason: "checkout_closed" });
+    expect(await startMailClub({ user: { uid: user.uid, email: user.email }, shipping: user.shipping, acceptTerms: true, stripe: { ...b.access, mode: "live" }, sw: OPEN, origin: ORIGIN, now: T0 })).toMatchObject({ kind: "closed" });
+    expect(await startMailClub({ user: { uid: user.uid, email: user.email }, shipping: user.shipping, acceptTerms: false, stripe: b.access, sw: OPEN, origin: ORIGIN, now: T0 })).toEqual({ kind: "terms" });
     // The TEST opening never works with a live key.
-    expect(await startMailClub({ user, acceptTerms: true, stripe: { ...b.access, mode: "live" }, sw: TEST_OPEN, origin: ORIGIN, now: T0 })).toEqual({ kind: "closed", reason: "checkout_closed" });
+    expect(await startMailClub({ user: { uid: user.uid, email: user.email }, shipping: user.shipping, acceptTerms: true, stripe: { ...b.access, mode: "live" }, sw: TEST_OPEN, origin: ORIGIN, now: T0 })).toEqual({ kind: "closed", reason: "checkout_closed" });
     expect(b.created).toHaveLength(0);
 
-    const started = await startMailClub({ user, acceptTerms: true, stripe: b.access, sw: OPEN, origin: ORIGIN, now: T0 });
+    const started = await startMailClub({ user: { uid: user.uid, email: user.email }, shipping: user.shipping, acceptTerms: true, stripe: b.access, sw: OPEN, origin: ORIGIN, now: T0 });
     expect(started).toEqual({ kind: "redirect", url: "https://checkout.stripe.com/c/pay/cs_test_sub1" });
     expect(b.created[0]).toMatchObject({ uid: "user_a", priceCents: 1195, successUrl: `${ORIGIN}/mon-compte/abonnement?session={CHECKOUT_SESSION_ID}` });
 
@@ -252,7 +262,7 @@ describe("Mail Club customer flows", () => {
     await confirmMailClubReturn("user_a", "cs_test_sub1", b.access, T0);
     expect((await getUserSubscription("user_a"))?.status).toBe("active");
 
-    expect(await startMailClub({ user, acceptTerms: true, stripe: b.access, sw: OPEN, origin: ORIGIN, now: T0 })).toEqual({ kind: "already" });
+    expect(await startMailClub({ user: { uid: user.uid, email: user.email }, shipping: user.shipping, acceptTerms: true, stripe: b.access, sw: OPEN, origin: ORIGIN, now: T0 })).toEqual({ kind: "already" });
   });
 
   it("cancels at the end of the period, only the customer's own subscription", async () => {
@@ -265,5 +275,99 @@ describe("Mail Club customer flows", () => {
     expect(await cancelMailClub("user_a", b.access, T0)).toBe("ok");
     expect(await getUserSubscription("user_a")).toMatchObject({ status: "active", cancelAtPeriodEnd: true });
     expect(await cancelMailClub("user_a", b.access, T0)).toBe("already");
+  });
+});
+
+describe("Mail Club delivery address, validated before payment", () => {
+  const user = { uid: "user_a", email: "client@example.test" };
+  const corsica = { name: "Client Test", line1: "2 cours Test", postalCode: "20000", city: "Ajaccio", country: "FR" };
+  const start = (b: ReturnType<typeof fakeBilling>, address: typeof shipping) =>
+    startMailClub({ user, acceptTerms: true, shipping: address, stripe: b.access, sw: OPEN, origin: ORIGIN, now: T0 });
+
+  it("refuses overseas departments, Monaco and other countries before any Stripe call", async () => {
+    const b = fakeBilling();
+    for (const address of [
+      { ...shipping, postalCode: "97400", city: "Saint-Denis" },
+      { ...shipping, postalCode: "98000", city: "Monaco" },
+      { ...shipping, country: "MC", postalCode: "98000", city: "Monaco" },
+      { ...shipping, country: "BE", postalCode: "1000", city: "Bruxelles" },
+    ])
+      expect(await start(b, address)).toEqual({ kind: "address" });
+    expect(b.customers).toHaveLength(0);
+    expect(b.created).toHaveLength(0);
+  });
+
+  it("creates the Stripe customer with the validated address, saves it, and Checkout collects none", async () => {
+    const b = fakeBilling();
+    expect(await start(b, corsica)).toMatchObject({ kind: "redirect" });
+    // Double click: same customer, same page.
+    expect(await start(b, corsica)).toMatchObject({ kind: "redirect" });
+    expect(b.customers).toHaveLength(1);
+    expect(b.customers[0]).toMatchObject({ uid: "user_a", email: "client@example.test", shipping: corsica });
+    expect(b.created[0]).toMatchObject({ uid: "user_a", customerId: "cus_test1" });
+    expect(b.created[0]).not.toHaveProperty("shippingCountries");
+    const saved = (await adminDb().collection("mailClubAddresses").doc("cus_test1").get()).data();
+    expect(saved).toMatchObject({ uid: "user_a", shipping: corsica, livemode: false });
+
+    // Another address in the same half hour: another customer, never a reused Stripe request.
+    expect(await start(b, shipping)).toMatchObject({ kind: "redirect" });
+    expect(b.customers).toHaveLength(2);
+    expect(b.created.at(-1)).toMatchObject({ customerId: "cus_test2" });
+  });
+
+  it("keeps the validated address when Stripe returns another one, and raises an alert", async () => {
+    const b = fakeBilling();
+    await start(b, corsica);
+    const changed = { name: "Autre Nom", line1: "9 rue Ailleurs", postalCode: "97400", city: "Saint-Denis", country: "FR" };
+    b.subs.set("sub_a", sub({ customerId: "cus_test1", shipping: changed }));
+    b.invoices.set("in_1", inv({ id: "in_1" }));
+    await handleSubscriptionEvent(subEvent("customer.subscription.created", "sub_a"), b.client, T0);
+    await handleSubscriptionEvent(invEvent("invoice.paid", "in_1"), b.client, T0);
+
+    expect(await getUserSubscription("user_a")).toMatchObject({ shipping: corsica, shippingValidated: true, addressAlert: "stripe_changed" });
+    const [pack] = await listUserDeliveries("user_a");
+    expect(pack).toMatchObject({ id: "in_1", shipping: corsica, addressAlert: "stripe_changed" });
+
+    // Stripe back to the validated address: the alert goes away, the address stays.
+    b.subs.set("sub_a", sub({ customerId: "cus_test1", shipping: corsica }));
+    await handleSubscriptionEvent(subEvent("customer.subscription.updated", "sub_a"), b.client, T0);
+    expect(await getUserSubscription("user_a")).toMatchObject({ shipping: corsica, shippingValidated: true, addressAlert: null });
+  });
+
+  it("ignores an address saved for another account or in the other mode", async () => {
+    await adminDb().collection("mailClubAddresses").doc("cus_other").set({ uid: "user_b", shipping: corsica, livemode: false });
+    await adminDb().collection("mailClubAddresses").doc("cus_live").set({ uid: "user_c", shipping: corsica, livemode: true });
+    const b = fakeBilling();
+    b.subs.set("sub_a", sub({ customerId: "cus_other" }));
+    b.subs.set("sub_c", sub({ id: "sub_c", uid: "user_c", customerId: "cus_live" }));
+    await handleSubscriptionEvent(subEvent("customer.subscription.created", "sub_a"), b.client, T0);
+    await handleSubscriptionEvent(subEvent("customer.subscription.created", "sub_c"), b.client, T0);
+    expect(await getUserSubscription("user_a")).toMatchObject({ shipping, shippingValidated: false, addressAlert: null });
+    expect(await getUserSubscription("user_c")).toMatchObject({ shipping, shippingValidated: false });
+  });
+
+  it("existing subscriptions (no validated address) keep working, packs already paid keep their address", async () => {
+    const b = fakeBilling();
+    b.subs.set("sub_a", sub());
+    b.invoices.set("in_1", inv({ id: "in_1" }));
+    await handleSubscriptionEvent(subEvent("customer.subscription.created", "sub_a"), b.client, T0);
+    await handleSubscriptionEvent(invEvent("invoice.paid", "in_1"), b.client, T0);
+
+    // The customer's address changes at Stripe, outside the delivery zone.
+    const overseas = { ...shipping, postalCode: "97400", city: "Saint-Denis" };
+    b.subs.set("sub_a", sub({ shipping: overseas }));
+    b.invoices.set("in_2", inv({ id: "in_2" }));
+    await handleSubscriptionEvent(subEvent("customer.subscription.updated", "sub_a"), b.client, T0);
+    await handleSubscriptionEvent(invEvent("invoice.paid", "in_2"), b.client, T0);
+
+    expect(await getUserSubscription("user_a")).toMatchObject({ shipping: overseas, shippingValidated: false, addressAlert: "outside_zone" });
+    const packs = Object.fromEntries((await listUserDeliveries("user_a")).map((d) => [d.id, d]));
+    expect(packs.in_1).toMatchObject({ shipping, addressAlert: null });
+    expect(packs.in_2).toMatchObject({ shipping: overseas, addressAlert: "outside_zone" });
+
+    // Stripe no longer gives an address: the last known one stays.
+    b.subs.set("sub_a", sub({ shipping: null }));
+    await handleSubscriptionEvent(subEvent("customer.subscription.updated", "sub_a"), b.client, T0);
+    expect((await getUserSubscription("user_a"))?.shipping).toEqual(overseas);
   });
 });

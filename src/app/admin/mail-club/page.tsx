@@ -103,6 +103,11 @@ async function MailClubAdmin() {
                         Adresse hors France métropolitaine : ne pas expédier avant d&apos;avoir vu la situation avec l&apos;abonné.
                       </p>
                     ) : null}
+                    {d.addressAlert === "stripe_changed" ? (
+                      <p className="text-sm font-bold text-pink-strong">
+                        L&apos;adresse a été modifiée chez Stripe après la souscription : l&apos;adresse affichée est celle validée sur dourya.fr. Vérifier avec l&apos;abonné avant l&apos;envoi.
+                      </p>
+                    ) : null}
                     {d.shipping ? null : (
                       <p className="text-sm font-bold text-pink-strong">Adresse manquante : voir l&apos;abonnement dans Stripe.</p>
                     )}
@@ -126,6 +131,12 @@ async function MailClubAdmin() {
                   {s.shipping ? `${s.shipping.name}, ${s.shipping.city}` : "Adresse inconnue"} · depuis le {formatDate(s.createdAt)} ·{" "}
                   {s.cancelAtPeriodEnd ? `fin le ${formatDate(s.currentPeriodEnd)}` : `prochain prélèvement le ${formatDate(s.currentPeriodEnd)}`}
                   {s.status === "past_due" || s.status === "unpaid" ? " · paiement en échec" : ""}
+                  {s.addressAlert === "stripe_changed" ? (
+                    <span className="font-bold text-pink-strong"> · adresse modifiée chez Stripe, à vérifier</span>
+                  ) : null}
+                  {s.addressAlert === "outside_zone" ? (
+                    <span className="font-bold text-pink-strong"> · adresse hors France métropolitaine</span>
+                  ) : null}
                 </li>
               ))}
             </ul>

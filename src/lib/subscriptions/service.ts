@@ -6,9 +6,9 @@ import { errorCategory, errorCode, logEvent } from "@/lib/log";
 import type { StripeAccess } from "@/lib/payments/stripe";
 import { StripeError } from "@/lib/payments/stripe-client";
 import { notifyMailClub } from "@/lib/notifications/service";
-import { LIVE_STATUSES, type SubscriptionClient } from "@/lib/payments/stripe-subscriptions";
+import { LIVE_STATUSES, type ShippingAddress, type SubscriptionClient } from "@/lib/payments/stripe-subscriptions";
 import type { StripeEventRef } from "@/lib/payments/stripe-webhook";
-import { getUserSubscription, recordDelivery, saveSubscription } from "./repository";
+import { getUserSubscription, inDeliveryZone, recordDelivery, saveSubscription, saveValidatedAddress } from "./repository";
 import type { MailClubSwitch } from "./switch";
 
 /**
@@ -36,14 +36,34 @@ export function mailClubGate(stripe: StripeAccess | null, sw: MailClubSwitch): G
   return stripe?.subscriptions ? null : "payment_not_configured";
 }
 
-export type StartResult = { kind: "redirect"; url: string } | { kind: "closed"; reason: GateReason } | { kind: "already" } | { kind: "terms" } | { kind: "error" };
+export type StartResult =
+  | { kind: "redirect"; url: string }
+  | { kind: "closed"; reason: GateReason }
+  | { kind: "already" }
+  | { kind: "terms" }
+  | { kind: "address" }
+  | { kind: "error" };
 
-/** Same customer, same half hour: same Stripe page (double click, back button). */
-const startKey = (uid: string, now: Date) => `mailclub_${createHash("sha256").update(uid).digest("hex").slice(0, 32)}_${Math.floor(now.getTime() / (30 * 60_000))}`;
+const hash = (v: string, size: number) => createHash("sha256").update(v).digest("hex").slice(0, size);
 
+/**
+ * Same customer, same address, same half hour: same Stripe customer and page
+ * (double click, back button). Another address gives other keys, so Stripe
+ * never refuses a retried request whose parameters changed.
+ */
+const startKey = (uid: string, shipping: ShippingAddress, now: Date) =>
+  `mailclub_${hash(uid, 32)}_${Math.floor(now.getTime() / (30 * 60_000))}_${hash(JSON.stringify(shipping), 16)}`;
+
+/**
+ * Starts the subscription. The delivery address is validated by the caller
+ * (validateAddress, metropolitan France) and checked here again; it is saved
+ * before the Stripe page opens and carried by a Stripe customer created for it,
+ * so the Checkout page collects no address of its own.
+ */
 export async function startMailClub(input: {
   user: { uid: string; email: string };
   acceptTerms: boolean;
+  shipping: ShippingAddress;
   stripe: StripeAccess | null;
   sw: MailClubSwitch;
   origin: string;
@@ -54,16 +74,22 @@ export async function startMailClub(input: {
   if (!input.acceptTerms) return { kind: "terms" };
   const current = await getUserSubscription(input.user.uid);
   if (current && LIVE_STATUSES.includes(current.status)) return { kind: "already" };
+  if (!inDeliveryZone(input.shipping) || !(mailClubConfig.shippingCountries as readonly string[]).includes(input.shipping.country)) return { kind: "address" };
+  const stripe = input.stripe!;
+  const subs = stripe.subscriptions!;
+  const key = startKey(input.user.uid, input.shipping, input.now);
   try {
-    const session = await input.stripe!.subscriptions!.createSubscriptionCheckout({
+    const customer = await subs.createCustomer({ uid: input.user.uid, email: input.user.email, shipping: input.shipping, idempotencyKey: `${key}_customer` });
+    // Saved before the payment page: the subscription and its packs take this address, not Stripe's.
+    if (!(await saveValidatedAddress(customer.id, input.user.uid, input.shipping, stripe.mode === "live", input.now))) return { kind: "error" };
+    const session = await subs.createSubscriptionCheckout({
       uid: input.user.uid,
-      email: input.user.email,
+      customerId: customer.id,
       productName: mailClubConfig.productName,
       priceCents: mailClubConfig.priceCents,
-      shippingCountries: mailClubConfig.shippingCountries,
       successUrl: `${input.origin}/mon-compte/abonnement?session={CHECKOUT_SESSION_ID}`,
       cancelUrl: `${input.origin}/infos/mail-club`,
-      idempotencyKey: startKey(input.user.uid, input.now),
+      idempotencyKey: key,
     });
     logEvent("mail_club_checkout_created");
     return { kind: "redirect", url: session.url };

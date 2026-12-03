@@ -105,6 +105,6 @@ export const mailClubConfig = {
   liveEnabled: false,
   productName: "Mail Club DOURYA",
   priceCents: 1195,
-  /** Countries Stripe asks a delivery address in (ISO codes). */
+  /** Countries a delivery address may be in (ISO codes), checked on dourya.fr before payment. */
   shippingCountries: ["FR"],
 } as const;

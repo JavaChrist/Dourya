@@ -134,6 +134,16 @@ describe("firestore.rules: server-only collections", () => {
     }
   });
 
+  it("Mail Club addresses validated before payment are server only, even for their owner", async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), "mailClubAddresses/cus_alice"), { uid: "alice", livemode: false });
+    });
+    for (const db of [env.unauthenticatedContext().firestore(), as("alice", ALICE), as("admin", ADMIN)]) {
+      await assertFails(getDoc(doc(db, "mailClubAddresses/cus_alice")));
+      await assertFails(setDoc(doc(db, "mailClubAddresses/cus_alice"), { uid: "alice" }));
+    }
+  });
+
   it("an unknown collection is closed", async () => {
     await assertFails(getDoc(doc(as("admin", ADMIN), "anything/x")));
     await assertFails(setDoc(doc(as("alice", ALICE), "anything/x"), { a: 1 }));
