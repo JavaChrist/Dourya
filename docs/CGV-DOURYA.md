@@ -56,9 +56,7 @@ Les expéditions commencent le **1ᵉʳ du mois du pack**. Les dernières comman
 
 Les commandes Boutique sont expédiées par La Poste sous **deux jours ouvrés** après confirmation du paiement. Lorsqu’un article sur mesure nécessite un délai de fabrication, le délai applicable est indiqué avant la commande.
 
-La Boutique livre en France métropolitaine, dans les destinations d’outre-mer desservies, en Belgique, au Luxembourg et en Suisse. Le Mail Club est livré uniquement en France métropolitaine. L’offre postale utilisée dépend du poids emballé, du format et de la destination.
-
-Pour la Boutique, si la destination ou les caractéristiques de l’envoi ne permettent pas de calculer un tarif standard, le client peut demander un devis à **contact@dourya.fr**. Le devis précise le montant des frais de port et le délai de livraison. Le client peut accepter cette proposition avant de payer. Les envois de marchandises vers l’outre-mer et la Suisse font l’objet des formalités douanières applicables. Des taxes ou des frais d’importation peuvent s’appliquer selon la destination.
+La Boutique et le Mail Club livrent uniquement en France métropolitaine, Corse comprise. Les adresses situées en outre-mer ou à Monaco ne sont pas acceptées. L’offre postale utilisée dépend du poids emballé et du format de l’envoi.
 
 Si le délai de livraison annoncé est dépassé, le client peut demander par écrit à DOURYA d’effectuer la livraison dans un délai supplémentaire raisonnable. Si DOURYA ne livre pas dans ce délai, le client peut résoudre le contrat dans les conditions prévues à l’article L. 216-6 du Code de la consommation. Cet article prévoit également des cas de résolution immédiate.
 
