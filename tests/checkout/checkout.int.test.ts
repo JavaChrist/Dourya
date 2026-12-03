@@ -8,7 +8,12 @@ import { completed, deps, event, fakeStripe, nowSec, onlyOrderId, order, ORIGIN,
 // Checkout stays closed in the real config: opened here only, for the tests.
 vi.mock("@/config/commerce", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/config/commerce")>();
-  return { ...actual, commerceConfig: { ...actual.commerceConfig, checkoutEnabled: true } };
+  // allowLive forced to false so the live-key refusal stays covered (the real config allows live since the opening).
+  return {
+    ...actual,
+    commerceConfig: { ...actual.commerceConfig, checkoutEnabled: true },
+    paymentConfig: { ...actual.paymentConfig, allowLive: false },
+  };
 });
 
 // Fictitious data only, on the emulators: no real customer, product, price or rate.

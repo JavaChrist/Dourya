@@ -30,8 +30,10 @@ const settings: ShippingSettings = {
 describe("checkoutGate", () => {
   const open = { checkoutEnabled: true, allowLive: false, allowDemoCheckoutInTestMode: false };
 
-  it("is closed by default (real config)", () => {
-    expect(checkoutGate({ keyMode: "test", hasDemo: false })).toBe("checkout_closed");
+  it("real config: sales open with a live key, demo products never sold live", () => {
+    expect(checkoutGate({ keyMode: "live", hasDemo: false })).toBeNull();
+    expect(checkoutGate({ keyMode: "live", hasDemo: true })).toBe("demo_products");
+    expect(checkoutGate({ keyMode: "test", hasDemo: false, checkoutEnabled: false })).toBe("checkout_closed");
   });
 
   it("needs a key, refuses live unless allowed", () => {

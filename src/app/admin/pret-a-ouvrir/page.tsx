@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { Card } from "@/components/account/ui";
 import { AdminHeader } from "@/components/admin/catalog/shared";
 import { commerceConfig, mailClubConfig, paymentConfig, taxConfig } from "@/config/commerce";
+import { formattedSiren } from "@/config/legal";
 import { PRODUCTION_SITE_URL, siteOrigin } from "@/config/site";
 import { isReady, readinessChecks, type ReadinessCheck } from "@/lib/admin/readiness";
 import { requireAdmin } from "@/lib/auth/dal";
@@ -36,6 +37,7 @@ async function ReadinessContent() {
     databaseId: firestoreDatabaseId(process.env),
     siteOrigin: siteOrigin(),
     productionOrigin: PRODUCTION_SITE_URL,
+    sirenSet: formattedSiren() !== null,
   });
   const ready = isReady(checks);
   const required = checks.filter((c) => c.required);

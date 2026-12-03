@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Link2, Mail } from "lucide-react";
-import { copyrightHolder, footerLegal, site, socialLinks } from "@/config/site";
+import { copyrightHolder, footerLegal, site, siteCredit, socialLinks } from "@/config/site";
 import type { NavItem, SectionBackground } from "@/lib/types";
 import { Logo } from "@/components/ui/Logo";
 import { backgroundProps } from "@/components/ui/Section";
@@ -79,9 +79,19 @@ export function Footer({ background, nav }: { background: SectionBackground; nav
             ))}
           </FooterColumn>
         </div>
-        <p className="border-t border-secondary/40 px-4 py-4 text-center text-sm text-ink-muted">
-          © {year} {copyrightHolder}. Tous droits réservés.
-        </p>
+        <div className="border-t border-secondary/40 px-4 py-4 text-center text-sm text-ink-muted">
+          <p>© {year} {copyrightHolder}. Tous droits réservés.</p>
+          <p className="mt-1 text-xs">
+            <a
+              href={siteCredit.href}
+              target="_blank"
+              rel="noopener"
+              className="rounded-sm hover:text-pink-strong hover:underline underline-offset-4"
+            >
+              {siteCredit.label}
+            </a>
+          </p>
+        </div>
       </div>
     </footer>
   );

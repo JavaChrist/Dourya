@@ -2,9 +2,9 @@ import { commerceConfig } from "@/config/commerce";
 import type { StripeMode } from "@/lib/payments/stripe-client";
 
 /**
- * Test preview of the checkout. The public site keeps checkout closed
- * (commerceConfig.checkoutEnabled = false); only the Vercel preview of the
- * `stripe-test` branch may open it, and only when every condition holds:
+ * Test preview of the checkout. Real sales happen on production only (live
+ * key and commerceConfig.checkoutEnabled); among previews, only the one of the
+ * `stripe-test` branch may open the checkout, and only when every condition holds:
  * - VERCEL_ENV is "preview" and the branch is exactly `stripe-test`;
  * - CHECKOUT_ENABLED is "true";
  * - FIRESTORE_DATABASE_ID is exactly `dourya-test` (orders, stock holds and

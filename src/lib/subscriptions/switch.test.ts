@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { isMailClubTestAccount, mailClubSwitch } from "./switch";
 
-// mailClubConfig.liveEnabled is false in the real config: flipped here only, per test.
+// mailClubConfig.liveEnabled is mocked: false by default, flipped per test.
 const config = vi.hoisted(() => ({ live: false }));
 vi.mock("@/config/commerce", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/config/commerce")>();

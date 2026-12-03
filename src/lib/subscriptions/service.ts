@@ -27,7 +27,7 @@ function logStripe(event: string, error: unknown) {
 /**
  * Why the Mail Club cannot be sold to this visitor, or null. `sw` comes from
  * mailClubSwitch (server side, with the signed-in uid). A TEST opening needs a
- * test key; a live key is still refused by the checkout gate (allowLive).
+ * test key; a live key also needs the checkout gate (allowLive).
  */
 export function mailClubGate(stripe: StripeAccess | null, sw: MailClubSwitch): GateReason | null {
   if (sw.test && stripe?.mode !== "test") return "checkout_closed";
