@@ -3,7 +3,7 @@
 import { useActionState, useEffect, useId, useState } from "react";
 import { MapPin, Pencil, Plus, Save, Trash2, X } from "lucide-react";
 import { deleteAddressAction, saveAddressAction, type FormState } from "@/app/mon-compte/actions";
-import { Field, inputClass } from "@/components/auth/FormParts";
+import { Field, Select } from "@/components/auth/FormParts";
 import type { SavedAddress } from "@/lib/account/repository";
 import { FormMessage, primaryButton, secondaryButton } from "./ui";
 
@@ -118,21 +118,20 @@ function AddressForm({ address, countries, onDone }: { address?: SavedAddress; c
           <label htmlFor={`${id}-country`} className="block text-sm font-bold text-ink">
             Pays
           </label>
-          <select
+          <Select
             id={`${id}-country`}
             name="country"
             defaultValue={v("country") ?? countries[0]?.code}
             autoComplete="country"
             aria-invalid={e.country ? true : undefined}
             aria-describedby={e.country ? `${id}-country-error` : undefined}
-            className={inputClass}
           >
             {countries.map((c) => (
               <option key={c.code} value={c.code}>
                 {c.name}
               </option>
             ))}
-          </select>
+          </Select>
           {e.country && (
             <p id={`${id}-country-error`} className="mt-1 text-sm font-bold text-pink-strong">
               {e.country}

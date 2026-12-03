@@ -4,7 +4,7 @@ import Link from "next/link";
 import { AlertTriangle, Lock, RefreshCw, ShoppingBag, Truck } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { checkoutSummaryAction, placeOrderAction, type CheckoutSummary } from "@/app/commande/actions";
-import { Field, Notice, inputClass } from "@/components/auth/FormParts";
+import { Field, Notice, Select } from "@/components/auth/FormParts";
 import { PaymentMethods } from "@/components/checkout/PaymentMethods";
 import { useCart } from "@/components/cart/CartProvider";
 import { rememberPlacedOrder } from "@/components/checkout/placed-order";
@@ -161,11 +161,11 @@ export function CheckoutForm({ defaultEmail }: { defaultEmail: string }) {
             <Field id="city" label="Ville" autoComplete="address-level2" required error={errors.city} />
             <div className="sm:col-span-2">
               <label htmlFor="country" className="block text-sm font-bold text-ink">Pays</label>
-              <select id="country" name="country" value={country} onChange={(e) => setCountry(e.target.value)} autoComplete="country" className={inputClass}>
+              <Select id="country" name="country" value={country} onChange={(e) => setCountry(e.target.value)} autoComplete="country">
                 {accountConfig.addressCountries.map((c) => (
                   <option key={c.code} value={c.code}>{c.name}</option>
                 ))}
-              </select>
+              </Select>
               {errors.country && <p className="mt-1 text-sm font-bold text-pink-strong">{errors.country}</p>}
             </div>
           </div>
