@@ -15,7 +15,7 @@ import {
 } from "@/lib/orders/repository";
 import type { PaymentView } from "@/lib/orders/payment-status";
 import type { StripeAccess } from "@/lib/payments/stripe";
-import { StripeError, isCheckoutSessionId, type CheckoutLine, type CheckoutSession, type CreateSessionInput } from "@/lib/payments/stripe-client";
+import { StripeError, isCardOnly, isCheckoutSessionId, type CheckoutLine, type CheckoutSession, type CreateSessionInput } from "@/lib/payments/stripe-client";
 import { parseStripeEvent, verifyStripeSignature } from "@/lib/payments/stripe-webhook";
 import { notifyOrder } from "@/lib/notifications/service";
 import { handleSubscriptionEvent } from "@/lib/subscriptions/service";
@@ -202,6 +202,9 @@ async function placeOrderOnce(input: PlaceOrderInput, deps: PlaceOrderDeps, mayR
   // Stripe computes its own total from the lines: it must be ours to the cent.
   // A session already paid or closed has no payment page any more.
   if (session.amountCents !== draft.totalCents || session.currency.toUpperCase() !== "EUR" || session.orderId !== orderId || (session.status === "open" && !session.url)) {
+    // A session that accepts more than the card (Link left on in Stripe...) has no url: it is never shown.
+    if (session.paymentMethodTypes && !isCardOnly(session.paymentMethodTypes))
+      logEvent("checkout_payment_methods_refused", { types: session.paymentMethodTypes.join(",") });
     logEvent("checkout_session_mismatch");
     return fail("payment_error");
   }

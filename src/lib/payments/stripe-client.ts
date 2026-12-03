@@ -94,9 +94,30 @@ function categoryFor(status: number): StripeErrorCategory {
 }
 
 export type CheckoutSession = PaymentView & {
-  /** Stripe-hosted payment page, only while the session is open. */
+  /** Stripe-hosted payment page, only while the session is open and accepts the card alone. */
   url?: string;
+  /** Payment method types the session accepts, as Stripe reports them (identifiers only). */
+  paymentMethodTypes?: string[];
 };
+
+/**
+ * Payment method types reported by a Checkout Session, kept only when they are
+ * plain identifiers. Apple Pay and Google Pay are card wallets: they do not
+ * appear here. Link, when Stripe leaves it on, appears as "link".
+ */
+export function sessionPaymentMethodTypes(body: unknown): string[] {
+  const raw = obj(body)?.payment_method_types;
+  return Array.isArray(raw) ? raw.filter((t): t is string => typeof t === "string" && /^[a-z0-9_]{1,40}$/.test(t)) : [];
+}
+
+/**
+ * The shop accepts the card only (Apple Pay and Google Pay included). Checked
+ * on what Stripe answers, not on what was asked: an empty or missing list, or
+ * any other type (Link, bank transfer...), is refused.
+ */
+export function isCardOnly(types: readonly string[] | undefined): boolean {
+  return !!types && types.length > 0 && types.every((t) => t === "card");
+}
 
 const SESSION_ID = /^cs_(?:test|live)_[A-Za-z0-9]{1,100}$/;
 const PAYMENT_INTENT_ID = /^pi_[A-Za-z0-9]{1,100}$/;
@@ -148,6 +169,7 @@ export function parseSession(body: unknown): CheckoutSession {
   } else throw new StripeError("bad_response", null);
 
   const orderId = obj(b.metadata)?.orderId;
+  const paymentMethodTypes = sessionPaymentMethodTypes(b);
   return {
     id: b.id,
     status,
@@ -155,7 +177,9 @@ export function parseSession(body: unknown): CheckoutSession {
     currency: b.currency,
     refundedCents: refunded,
     orderId: typeof orderId === "string" ? orderId : null,
-    ...(status === "open" && isStripeCheckoutUrl(b.url) ? { url: b.url } : {}),
+    paymentMethodTypes,
+    // No payment page for a session that would accept anything but the card: the customer is never sent to it.
+    ...(status === "open" && isStripeCheckoutUrl(b.url) && isCardOnly(paymentMethodTypes) ? { url: b.url } : {}),
   };
 }
 

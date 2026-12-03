@@ -48,6 +48,8 @@ export function fakeStripe(mode: "test" | "live" = "test") {
   let loseNext = false;
   /** Stripe's clock (unix s), once set: expires_at must then be at least 30 min ahead. */
   let clockSec: number | null = null;
+  /** Payment method types Stripe reports for new sessions (["card", "link"] when Link is left on). */
+  let methodTypes = ["card"];
   const takeFailure = () => {
     if (failNext) {
       const e = failNext;
@@ -69,7 +71,18 @@ export function fakeStripe(mode: "test" | "live" = "test") {
       created.push(input);
       const id = `cs_test_fake${sessions.size + 1}`;
       const amountCents = input.lines.reduce((sum, l) => sum + l.unitAmountCents * l.quantity, 0) + input.shipping.amountCents;
-      const session: CheckoutSession = { id, status: "open", amountCents, currency: "eur", refundedCents: 0, orderId: input.orderId, url: `https://checkout.stripe.com/c/pay/${id}` };
+      // Like parseSession: no payment page when the session accepts anything but the card.
+      const cardOnly = methodTypes.length > 0 && methodTypes.every((t) => t === "card");
+      const session: CheckoutSession = {
+        id,
+        status: "open",
+        amountCents,
+        currency: "eur",
+        refundedCents: 0,
+        orderId: input.orderId,
+        paymentMethodTypes: [...methodTypes],
+        ...(cardOnly ? { url: `https://checkout.stripe.com/c/pay/${id}` } : {}),
+      };
       sessions.set(id, session);
       byKey.set(input.idempotencyKey, { params, reply: { ...session } });
       if (loseNext) {
@@ -95,7 +108,7 @@ export function fakeStripe(mode: "test" | "live" = "test") {
     if (next.status !== "open") delete next.url;
     sessions.set(id, next);
   };
-  return { access: { client, mode } satisfies StripeAccess, sessions, created, set, fail: (e: StripeError) => (failNext = e), loseNextResponse: () => (loseNext = true), setNow: (d: Date) => (clockSec = Math.floor(d.getTime() / 1000)) };
+  return { access: { client, mode } satisfies StripeAccess, sessions, created, set, fail: (e: StripeError) => (failNext = e), loseNextResponse: () => (loseNext = true), setNow: (d: Date) => (clockSec = Math.floor(d.getTime() / 1000)), setMethodTypes: (t: string[]) => (methodTypes = t) };
 }
 
 // Fictitious webhook secret and signed events, as Stripe would send them.

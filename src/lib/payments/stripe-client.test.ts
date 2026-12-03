@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { STRIPE_API, acceptedKeyMode, StripeError, createStripeClient, encodeForm, isStripeCheckoutUrl, parseSession, stripeErrorDetail, stripeKeyIssue, stripeKeyMode } from "./stripe-client";
+import { STRIPE_API, acceptedKeyMode, isCardOnly, StripeError, createStripeClient, encodeForm, isStripeCheckoutUrl, parseSession, stripeErrorDetail, stripeKeyIssue, stripeKeyMode } from "./stripe-client";
 
 // Fictitious key and ids: never a real Stripe value.
 const KEY = `sk_test_${"x".repeat(24)}`;
@@ -14,6 +14,7 @@ const session = (over: Record<string, unknown> = {}) => ({
   metadata: { orderId: "ord_1" },
   url: "https://checkout.stripe.com/c/pay/cs_test_abc",
   payment_intent: null,
+  payment_method_types: ["card"],
   ...over,
 });
 
@@ -73,9 +74,22 @@ describe("isStripeCheckoutUrl", () => {
 
 describe("parseSession", () => {
   it("maps open, expired, paid and keeps the url only while open", () => {
-    expect(parseSession(session())).toEqual({ id: "cs_test_abc", status: "open", amountCents: 1200, currency: "eur", refundedCents: 0, orderId: "ord_1", url: "https://checkout.stripe.com/c/pay/cs_test_abc" });
+    expect(parseSession(session())).toEqual({ id: "cs_test_abc", status: "open", amountCents: 1200, currency: "eur", refundedCents: 0, orderId: "ord_1", paymentMethodTypes: ["card"], url: "https://checkout.stripe.com/c/pay/cs_test_abc" });
     expect(parseSession(session({ status: "expired", url: null }))).toMatchObject({ status: "expired" });
     expect(parseSession(session({ status: "complete", payment_status: "paid" }))).not.toHaveProperty("url");
+  });
+
+  it("gives no payment page to a session that accepts anything but the card (Link left on, missing list)", () => {
+    for (const types of [["card", "link"], ["link"], [], undefined, ["card", "<x>"]]) {
+      const parsed = parseSession(session({ payment_method_types: types }));
+      expect(parsed.status).toBe("open");
+      if (types?.includes("<x>")) expect(parsed.paymentMethodTypes).toEqual(["card"]);
+      else expect(parsed).not.toHaveProperty("url");
+    }
+    expect(isCardOnly(["card"])).toBe(true);
+    expect(isCardOnly(["card", "link"])).toBe(false);
+    expect(isCardOnly([])).toBe(false);
+    expect(isCardOnly(undefined)).toBe(false);
   });
 
   it("complete but unpaid: pending while processing, failed when the PaymentIntent gave up", () => {

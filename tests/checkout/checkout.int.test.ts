@@ -18,6 +18,18 @@ beforeEach(async () => {
 });
 
 describe("placeOrder", () => {
+  it("never sends the customer to a Stripe page that would accept Link or anything but the card", async () => {
+    const stripe = fakeStripe();
+    stripe.setMethodTypes(["card", "link"]);
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const res = await placeOrder(order(), deps(stripe));
+    expect(res).toMatchObject({ kind: "error", code: "payment_error" });
+    expect(warn.mock.calls.some(([m, f]) => String(m).includes("checkout_payment_methods_refused") && String(f).includes("card,link"))).toBe(true);
+    warn.mockRestore();
+    // Not attached: the order is never paid through this session, its hold is released at expiry by the sweep.
+    expect((await getOrder(await onlyOrderId()))?.paymentRef ?? null).toBeNull();
+  });
+
   it("creates the order, holds the stock and sends the customer to Stripe", async () => {
     const stripe = fakeStripe();
     const res = await placeOrder(order(), deps(stripe));

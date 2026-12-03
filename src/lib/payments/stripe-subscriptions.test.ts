@@ -97,7 +97,7 @@ describe("createSubscriptionClient", () => {
   };
 
   it("creates a monthly subscription session with the uid in the metadata", async () => {
-    const { call, calls } = fakeCall(() => ({ id: "cs_test_abc", url: "https://checkout.stripe.com/c/pay/cs_test_abc" }));
+    const { call, calls } = fakeCall(() => ({ id: "cs_test_abc", url: "https://checkout.stripe.com/c/pay/cs_test_abc", payment_method_types: ["card"] }));
     const session = await createSubscriptionClient(call).createSubscriptionCheckout(input);
     expect(session).toEqual({ id: "cs_test_abc", url: "https://checkout.stripe.com/c/pay/cs_test_abc" });
     expect(calls[0]).toMatchObject({ path: "/checkout/sessions", method: "POST", idempotencyKey: "key-1" });
@@ -122,6 +122,15 @@ describe("createSubscriptionClient", () => {
     await expect(client.createSubscriptionCheckout({ ...input, uid: "a/b" })).rejects.toThrow(StripeError);
     await expect(client.createSubscriptionCheckout({ ...input, customerId: "cus_a/b" })).rejects.toThrow(StripeError);
     await expect(client.createSubscriptionCheckout(input)).rejects.toThrow(StripeError);
+  });
+
+  it("refuses a session that would accept anything but the card (Link left on in Stripe)", async () => {
+    for (const types of [["card", "link"], [], undefined]) {
+      const { call } = fakeCall(() => ({ id: "cs_test_abc", url: "https://checkout.stripe.com/c/pay/cs_test_abc", payment_method_types: types }));
+      const error = await createSubscriptionClient(call).createSubscriptionCheckout(input).catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(StripeError);
+      expect((error as StripeError).detail?.code).toBe("payment_methods_not_card_only");
+    }
   });
 
   it("creates the customer with the validated delivery address", async () => {

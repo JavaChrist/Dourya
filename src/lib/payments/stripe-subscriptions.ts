@@ -1,4 +1,4 @@
-import { StripeError, encodeForm, isStripeCheckoutUrl, type StripeCall } from "./stripe-client";
+import { StripeError, encodeForm, isCardOnly, isStripeCheckoutUrl, sessionPaymentMethodTypes, type StripeCall } from "./stripe-client";
 
 /**
  * Stripe Billing for the Mail Club: a monthly subscription started on the
@@ -189,6 +189,8 @@ export function createSubscriptionClient(call: StripeCall): SubscriptionClient {
       });
       const created = obj(await call("/checkout/sessions", { method: "POST", body, idempotencyKey: input.idempotencyKey }));
       if (!created || typeof created.id !== "string" || !SESSION_ID.test(created.id) || !isStripeCheckoutUrl(created.url)) throw new StripeError("bad_response", null);
+      // Card only (Apple Pay and Google Pay included): a session that would also accept Link or anything else is never used.
+      if (!isCardOnly(sessionPaymentMethodTypes(created))) throw new StripeError("bad_response", null, { code: "payment_methods_not_card_only" });
       return { id: created.id, url: created.url };
     },
     async getSubscriptionCheckout(sessionId) {
