@@ -9,7 +9,7 @@
 
 - **E-mail** : contact@dourya.fr
 - **Délai de réponse** : [À compléter par DOURYA, par exemple « sous 2 jours ouvrés »]
-- **Téléphone** : [À compléter si DOURYA en communique un, sinon retirer la ligne]
+- **Téléphone** : [À compléter, **obligatoire** pour la vente à distance (art. L. 111-1 et R. 111-1 du Code de la consommation), avec les horaires de joignabilité]
 
 ## Courrier
 
