@@ -1,6 +1,8 @@
 import "server-only";
 import { randomBytes } from "node:crypto";
 import { adminDb } from "@/lib/firebase/admin-db";
+import { codeCarousels, type HomeCarousels } from "@/lib/home/carousels";
+import { readHomeCarousels } from "@/lib/home/repository";
 import type { Category, ImageAsset, Product, PublishStatus } from "@/lib/types";
 import { catalogAdminEnabled, catalogAdminState, draftPhotoUrl } from "./admin-gate";
 import { CatalogClosedError, deleteDraftPhoto, saveDraftPhoto } from "./admin-storage";
@@ -8,6 +10,7 @@ import { fixtures } from "./fixtures";
 import { toStoredProductDoc } from "./import-plan";
 import { mergeCategories, mergeProducts, shopCatalog } from "./merge";
 import { READINESS_LABEL, isReadyToPublish, publishReadiness } from "./publish";
+import { categoryDeletionRefusal, productDeletionRefusal, type DeletionContext } from "./deletion";
 import { CATEGORIES_COLLECTION, PRODUCTS_COLLECTION, readStoredCatalog } from "./stored-catalog";
 import { MAX_IMAGES, linkVariantImages, parseStoredProduct, toVariant, type CategoryInput, type ProductInput } from "./stored-schema";
 
@@ -53,6 +56,18 @@ export async function adminCatalog(): Promise<AdminCatalog> {
 
 const demoIds = new Set(fixtures.products.filter((p) => p.isDemo).map((p) => p.id));
 export const isDemoProduct = (id: string) => demoIds.has(id);
+/** Ids of the code catalogue (src/data): never deleted from the admin (they would come back, see deletion.ts). */
+export const codeCatalogIds: ReadonlySet<string> = new Set([...fixtures.categories.map((c) => c.id), ...fixtures.products.map((p) => p.id)]);
+
+/** Carousels the home shows: the stored document, else those of src/data/home.ts. */
+async function homeForDeletion(): Promise<HomeCarousels> {
+  return (await readHomeCarousels())?.carousels ?? codeCarousels();
+}
+
+/** Read by the admin pages to show why an X would be refused; the delete functions check again. */
+export async function deletionContext(): Promise<DeletionContext> {
+  return { codeIds: codeCatalogIds, home: await homeForDeletion() };
+}
 
 // ---- Categories -------------------------------------------------------------
 
@@ -69,6 +84,30 @@ export async function saveCategory(input: CategoryInput): Promise<Category> {
   const category: Category = { id, slug, name: input.name, icon: input.icon, visible: input.visible, order: input.order };
   if (input.description) category.description = input.description;
   await adminDb().collection(CATEGORIES_COLLECTION).doc(id).set({ ...category, updatedAt: new Date().toISOString() });
+  return category;
+}
+
+/**
+ * Deletes a rubrique created in the admin. Refused while a fiche (any status)
+ * is still attached to it or the home carousel links to it (deletion.ts).
+ */
+export async function deleteCategory(id: string): Promise<Category> {
+  assertOpen();
+  const { categories, products, storedCategoryIds } = await adminCatalog();
+  const category = categories.find((c) => c.id === id);
+  if (!category || !storedCategoryIds.has(id)) throw new CatalogRefusal("Rubrique introuvable.");
+  const refusal = categoryDeletionRefusal(category, products, await deletionContext());
+  if (refusal) throw new CatalogRefusal(refusal);
+  const db = adminDb();
+  const ref = db.collection(CATEGORIES_COLLECTION).doc(id);
+  await db.runTransaction(async (tx) => {
+    // A fiche attached in the meantime: re-checked on the stored fiches, inside the transaction.
+    const attached = await tx.get(db.collection(PRODUCTS_COLLECTION).where("categorySlugs", "array-contains", category.slug).limit(1));
+    if (!attached.empty) throw new CatalogRefusal("Une fiche vient d'être rattachée à cette rubrique : retirez-la d'abord.");
+    const snap = await tx.get(ref);
+    if (!snap.exists) throw new CatalogRefusal("Rubrique introuvable.");
+    tx.delete(ref);
+  });
   return category;
 }
 
@@ -199,4 +238,38 @@ export async function editPhoto(productId: string, src: string, edit: PhotoEdit)
   });
   // Only draft photos are deleted from Storage; the existing WebP of /products/** stay.
   if (removed?.storagePath) await deleteDraftPhoto(removed.storagePath);
+}
+
+/**
+ * Deletes a fiche created in the admin, then its draft photos (Storage
+ * `catalog-drafts/`). Refused for a fiche of the code catalogue, a demo
+ * product, a published fiche (back to draft or archived first, checked again
+ * on the stored record inside the transaction) and a fiche of the home
+ * « Sélection » carousel. Orders keep their own copy of name and price.
+ */
+export async function deleteProduct(id: string): Promise<Product> {
+  assertOpen();
+  if (isDemoProduct(id)) throw new CatalogRefusal("Les produits de démonstration ne se modifient pas ici.");
+  const { products, storedProductIds } = await adminCatalog();
+  const product = products.find((p) => p.id === id);
+  if (!product || !storedProductIds.has(id)) throw new CatalogRefusal("Fiche introuvable.");
+  const context = await deletionContext();
+  const refusal = productDeletionRefusal(product, context);
+  if (refusal) throw new CatalogRefusal(refusal);
+  const db = adminDb();
+  const ref = db.collection(PRODUCTS_COLLECTION).doc(id);
+  const removed = await db.runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    const current = snap.exists ? parseStoredProduct(snap.id, snap.data()) : null;
+    if (!current) throw new CatalogRefusal("Fiche introuvable.");
+    const again = productDeletionRefusal(current, context);
+    if (again) throw new CatalogRefusal(again);
+    tx.delete(ref);
+    return current;
+  });
+  // Only draft photos are deleted; the WebP of /products/** stay. A failed delete leaves an orphan file, never a broken fiche.
+  for (const image of removed.images) {
+    if (image.storagePath) await deleteDraftPhoto(image.storagePath).catch(() => undefined);
+  }
+  return removed;
 }

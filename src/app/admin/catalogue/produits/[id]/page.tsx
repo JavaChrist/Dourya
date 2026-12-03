@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { ExternalLink } from "lucide-react";
 import { Card, secondaryButton } from "@/components/account/ui";
+import { DeleteButton } from "@/components/admin/catalog/DeleteButton";
 import { PhotoManager } from "@/components/admin/catalog/PhotoManager";
 import { PublishPanel } from "@/components/admin/catalog/PublishPanel";
 import { ProductForm } from "@/components/admin/catalog/ProductForm";
@@ -11,7 +12,8 @@ import { AdminHeader, CatalogClosed, DraftOnlyNotice } from "@/components/admin/
 import { Notice } from "@/components/auth/FormParts";
 import { requireAdmin } from "@/lib/auth/dal";
 import { PRODUCT_ID_PATTERN, catalogAdminState } from "@/lib/catalog/admin-gate";
-import { adminCatalog } from "@/lib/catalog/admin-repository";
+import { adminCatalog, deletionContext } from "@/lib/catalog/admin-repository";
+import { isDeletableProduct, productDeletionRefusal } from "@/lib/catalog/deletion";
 import { READINESS_LABEL, publishReadiness } from "@/lib/catalog/publish";
 import { MAX_IMAGES } from "@/lib/catalog/stored-schema";
 
@@ -23,7 +25,7 @@ async function Content({ params, searchParams }: { params: Promise<{ id: string 
   if (!state.enabled) return <CatalogClosed state={state} />;
   const { id } = await params;
   if (!PRODUCT_ID_PATTERN.test(id)) notFound();
-  const { products, categories, visibleInShop } = await adminCatalog();
+  const [{ products, categories, visibleInShop, storedProductIds }, context] = await Promise.all([adminCatalog(), deletionContext()]);
   const product = products.find((p) => p.id === id);
   if (!product) notFound();
   if (product.isDemo)
@@ -57,6 +59,14 @@ async function Content({ params, searchParams }: { params: Promise<{ id: string 
       <Card title="Informations">
         <ProductForm product={product} categories={categories} />
       </Card>
+      {isDeletableProduct(product, storedProductIds, context.codeIds) && (
+        <Card title="Supprimer la fiche">
+          <p className="mb-4 text-ink-muted">
+            Supprime la fiche et ses photos, définitivement. Une fiche publiée doit d&apos;abord repasser en brouillon ou être archivée. Les commandes déjà passées gardent leur nom et leur prix.
+          </p>
+          <DeleteButton kind="product" id={product.id} name={product.name} blocked={productDeletionRefusal(product, context)} variant="button" />
+        </Card>
+      )}
     </div>
   );
 }

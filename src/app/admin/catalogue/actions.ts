@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import type { FormState } from "@/app/mon-compte/actions";
 import { requireAdmin } from "@/lib/auth/dal";
 import { PRODUCT_ID_PATTERN, catalogAdminEnabled } from "@/lib/catalog/admin-gate";
-import { CatalogRefusal, adminCatalog, addPhoto, editPhoto, saveCategory, saveProduct, setProductStatus, type PhotoEdit } from "@/lib/catalog/admin-repository";
+import { CatalogRefusal, adminCatalog, addPhoto, deleteCategory, deleteProduct, editPhoto, saveCategory, saveProduct, setProductStatus, type PhotoEdit } from "@/lib/catalog/admin-repository";
 import { MAX_PHOTO_BYTES, parseDimension, sniffImage, validateCategoryForm, validateProductForm } from "@/lib/catalog/stored-schema";
 import { errorCode, logEvent } from "@/lib/log";
 import { allowAction } from "@/lib/security/limit";
@@ -153,4 +153,43 @@ export async function setProductStatusAction(_prev: FormState, form: FormData): 
   }
   done();
   return { status: "ok", message: STATUS_DONE[status] };
+}
+
+/** The X of a rubrique created in the admin. Refusals (fiches still attached, home carousel) come back as is. */
+export async function deleteCategoryAction(_prev: FormState, form: FormData): Promise<FormState> {
+  const refused = await guard();
+  if (refused) return refused;
+  const id = form.get("categoryId");
+  if (typeof id !== "string" || !PRODUCT_ID_PATTERN.test(id)) return { status: "error", message: "Action invalide." };
+  let name: string;
+  try {
+    name = (await deleteCategory(id)).name;
+    logEvent("catalog_category_deleted", { id });
+  } catch (error) {
+    return failure("catalog_category_delete_error", error);
+  }
+  done();
+  return { status: "ok", message: `Rubrique « ${name} » supprimée.` };
+}
+
+/**
+ * The X of the fiche list and « Supprimer » on the fiche. From the fiche
+ * itself (`from=fiche`), the admin goes back to the list once it is deleted.
+ */
+export async function deleteProductAction(_prev: FormState, form: FormData): Promise<FormState> {
+  const refused = await guard();
+  if (refused) return refused;
+  const id = form.get("productId");
+  if (typeof id !== "string" || !PRODUCT_ID_PATTERN.test(id)) return { status: "error", message: "Action invalide." };
+  let name: string;
+  try {
+    name = (await deleteProduct(id)).name;
+    logEvent("catalog_product_deleted", { id });
+  } catch (error) {
+    return failure("catalog_product_delete_error", error);
+  }
+  updateTag("catalog");
+  if (form.get("from") === "fiche") redirect("/admin/catalogue/produits?supprimee=1");
+  refresh();
+  return { status: "ok", message: `Fiche « ${name} » supprimée.` };
 }

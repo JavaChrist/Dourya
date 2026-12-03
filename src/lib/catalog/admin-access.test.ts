@@ -11,7 +11,7 @@ import type { Category, Product } from "@/lib/types";
  */
 const session = vi.hoisted(() => ({ state: { status: "none" } as { status: string; user?: { uid: string; role: string } } }));
 const storage = vi.hoisted(() => ({ readDraftPhoto: vi.fn(async () => Buffer.from("RIFF0000WEBP")) }));
-const repo = vi.hoisted(() => ({ saveCategory: vi.fn(), saveProduct: vi.fn(), setProductStatus: vi.fn(), addPhoto: vi.fn(), editPhoto: vi.fn(), adminCatalog: vi.fn(async () => ({ categories: [{ slug: "stickers" }], products: [] })) }));
+const repo = vi.hoisted(() => ({ saveCategory: vi.fn(), saveProduct: vi.fn(), setProductStatus: vi.fn(), addPhoto: vi.fn(), editPhoto: vi.fn(), deleteCategory: vi.fn(async () => ({ name: "Rubrique de travail" })), deleteProduct: vi.fn(async () => ({ name: "Sticker lune" })), adminCatalog: vi.fn(async () => ({ categories: [{ slug: "stickers" }], products: [] })) }));
 const stored = vi.hoisted(() => ({ cachedStoredCatalog: vi.fn() }));
 
 vi.mock("server-only", () => ({}));
@@ -91,6 +91,9 @@ describe("admin pages and actions on dourya.fr", () => {
     await expect(actions.editPhotoAction({ status: "idle" } as never, form)).rejects.toThrow("NEXT_NOT_FOUND");
     form.set("status", "published");
     await expect(actions.setProductStatusAction({ status: "idle" } as never, form)).rejects.toThrow("NEXT_NOT_FOUND");
+    form.set("categoryId", "cat-rubrique-de-travail");
+    await expect(actions.deleteCategoryAction({ status: "idle" } as never, form)).rejects.toThrow("NEXT_NOT_FOUND");
+    await expect(actions.deleteProductAction({ status: "idle" } as never, form)).rejects.toThrow("NEXT_NOT_FOUND");
     for (const fn of Object.values(repo)) expect(fn).not.toHaveBeenCalled();
   });
 
@@ -115,6 +118,33 @@ describe("admin pages and actions on dourya.fr", () => {
     form.set("status", "published");
     expect((await actions.setProductStatusAction({ status: "idle" } as never, form)).status).toBe("ok");
     expect(repo.setProductStatus).toHaveBeenCalledWith("p-sticker-lune", "published");
+  });
+
+  it("let an admin delete a rubrique or a fiche, with a valid id only, and show the refusals as is", async () => {
+    const actions = await import("@/app/admin/catalogue/actions");
+    const { CatalogRefusal } = await import("@/lib/catalog/admin-repository");
+    session.state = admin;
+    const form = new FormData();
+    form.set("categoryId", "../settings/home");
+    form.set("productId", "P LUNE");
+    expect((await actions.deleteCategoryAction({ status: "idle" } as never, form)).status).toBe("error");
+    expect((await actions.deleteProductAction({ status: "idle" } as never, form)).status).toBe("error");
+    expect(repo.deleteCategory).not.toHaveBeenCalled();
+    expect(repo.deleteProduct).not.toHaveBeenCalled();
+
+    form.set("categoryId", "cat-rubrique-de-travail");
+    form.set("productId", "p-sticker-lune");
+    expect(await actions.deleteCategoryAction({ status: "idle" } as never, form)).toMatchObject({ status: "ok", message: "Rubrique « Rubrique de travail » supprimée." });
+    expect(await actions.deleteProductAction({ status: "idle" } as never, form)).toMatchObject({ status: "ok", message: "Fiche « Sticker lune » supprimée." });
+    expect(repo.deleteCategory).toHaveBeenCalledWith("cat-rubrique-de-travail");
+    expect(repo.deleteProduct).toHaveBeenCalledWith("p-sticker-lune");
+
+    // From the fiche itself, back to the list once deleted.
+    form.set("from", "fiche");
+    await expect(actions.deleteProductAction({ status: "idle" } as never, form)).rejects.toThrow("NEXT_REDIRECT /admin/catalogue/produits?supprimee=1");
+
+    repo.deleteProduct.mockRejectedValueOnce(new CatalogRefusal("Cette fiche est publiée : repassez-la en brouillon ou archivez-la, puis supprimez-la."));
+    expect(await actions.deleteProductAction({ status: "idle" } as never, form)).toEqual({ status: "error", message: "Cette fiche est publiée : repassez-la en brouillon ou archivez-la, puis supprimez-la." });
   });
 });
 
