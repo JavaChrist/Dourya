@@ -6,9 +6,10 @@ import { getOrder, listOrderEvents } from "@/lib/orders/repository";
 import { completed, deps, event, fakeStripe, onlyOrderId, order, stock, T0, webhook } from "./fixtures";
 
 /**
- * Checkout closed, with the REAL config (commerceConfig.checkoutEnabled =
- * false, no mock in this file): no new Stripe session can be created, but the
- * webhook keeps applying payments already started and refunds.
+ * Checkout closed: no new Stripe session can be created, but the webhook keeps
+ * applying payments already started and refunds. The closure is injected
+ * (CLOSED), since the real config is open since the opening PR; the REAL
+ * config still keeps every preview and a production test key closed.
  * Fictitious data only, on the emulators.
  */
 
@@ -20,16 +21,18 @@ beforeEach(async () => {
 const production = { VERCEL_ENV: "production", VERCEL_GIT_COMMIT_REF: "main" };
 /** The window before the closure: an order whose payment was started while checkout was open. */
 const OPEN = { checkoutEnabled: true, allowDemoCheckoutInTestMode: false };
+/** The closure itself (commerceConfig.checkoutEnabled set back to false). */
+const CLOSED = { checkoutEnabled: false, allowDemoCheckoutInTestMode: false };
 
 const orderCount = async () => (await adminDb().collection("orders").get()).size;
 
 describe("checkout closed: no new Stripe session", () => {
-  it("config values, production + live key, other previews: refused before Stripe is called", async () => {
+  it("closed switch with a live or test key, real config on production + test key and other previews: refused before Stripe is called", async () => {
     const live = fakeStripe("live");
     const test = fakeStripe("test");
     const cases = [
-      placeOrder(order(), deps(test)),
-      placeOrder(order(), deps(live, { checkout: checkoutSwitch(production, "live") })),
+      placeOrder(order(), deps(test, { checkout: CLOSED })),
+      placeOrder(order(), deps(live, { checkout: CLOSED })),
       placeOrder(order(), deps(test, { checkout: checkoutSwitch(production, "test") })),
       placeOrder(order(), deps(test, { checkout: checkoutSwitch({ VERCEL_ENV: "preview", VERCEL_GIT_COMMIT_REF: "feature-x", CHECKOUT_ENABLED: "true" }, "test") })),
     ];
@@ -47,7 +50,7 @@ describe("checkout closed: the webhook still settles what was started", () => {
     expect(await placeOrder(order(), deps(stripe, { checkout: OPEN }))).toMatchObject({ kind: "redirect" });
     const id = await onlyOrderId();
     // Closure: a new attempt is refused and creates no session.
-    expect(await placeOrder(order({ attemptKey: "attempt-dddddddddddd" }), deps(stripe))).toMatchObject({ code: "checkout_closed" });
+    expect(await placeOrder(order({ attemptKey: "attempt-dddddddddddd" }), deps(stripe, { checkout: CLOSED }))).toMatchObject({ code: "checkout_closed" });
     expect(stripe.created).toHaveLength(1);
     expect(await orderCount()).toBe(1);
     return { stripe, id };
