@@ -43,6 +43,20 @@ describe("orders: a customer sees only her own", () => {
     expect(data.orders.map((o) => o.id)).toEqual(["o-alice"]);
     expect(JSON.stringify(data)).not.toContain("o-bob");
   });
+
+  it("the export carries the Mail Club subscription and packs with their address, only the user's", async () => {
+    const shipping = { name: "Alice Martin", line1: "1 rue de la Paix", postalCode: "75002", city: "Paris", country: "FR" };
+    const db = adminDb();
+    await db.collection("subscriptions").doc("sub_alice").set({ uid: "alice", status: "active", cancelAtPeriodEnd: false, priceCents: 1195, shipping, livemode: false, createdAt: Timestamp.now() });
+    await db.collection("subscriptions").doc("sub_bob").set({ uid: "bob", status: "active", shipping: { ...shipping, name: "Bob" }, livemode: false });
+    await db.collection("mailClubDeliveries").doc("in_alice").set({ uid: "alice", subscriptionId: "sub_alice", amountCents: 1195, shipping, status: "to_send", livemode: false });
+    await db.collection("mailClubDeliveries").doc("in_bob").set({ uid: "bob", subscriptionId: "sub_bob", amountCents: 1195, status: "to_send", livemode: false });
+
+    const data = await exportUserData("alice", "alice@example.test");
+    expect(data.mailClub.subscriptions).toEqual([expect.objectContaining({ id: "sub_alice", status: "active", shipping })]);
+    expect(data.mailClub.packs).toEqual([expect.objectContaining({ id: "in_alice", subscriptionId: "sub_alice", shipping })]);
+    expect(JSON.stringify(data)).not.toContain("bob");
+  });
 });
 
 describe("addresses", () => {

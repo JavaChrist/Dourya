@@ -122,7 +122,12 @@ const obj = (v: unknown): Record<string, unknown> | null => (v && typeof v === "
  * Keeps only the fields the shop reads from a Checkout Session (with
  * `payment_intent.latest_charge` expanded), and maps its state:
  * open -> open, expired -> expired, complete + paid -> paid,
- * complete + unpaid -> failed if the PaymentIntent gave up, pending otherwise.
+ * complete + unpaid -> failed if the PaymentIntent gave up, pending otherwise,
+ * complete + no_payment_required (100 % coupon, free trial: nothing to
+ * charge) -> paid only when the total is 0, pending otherwise. A 0 total never
+ * matches a priced order: interpretPayment flags it, the order is not paid.
+ * A Mail Club session (mode subscription) also comes here and ends as
+ * "no_order": it must never make Stripe retry.
  */
 export function parseSession(body: unknown): CheckoutSession {
   const b = obj(body);
@@ -138,6 +143,7 @@ export function parseSession(body: unknown): CheckoutSession {
   else if (b.status === "complete") {
     if (b.payment_status === "paid") status = "paid";
     else if (b.payment_status === "unpaid") status = intent?.status === "canceled" || intent?.status === "requires_payment_method" ? "failed" : "pending";
+    else if (b.payment_status === "no_payment_required") status = b.amount_total === 0 ? "paid" : "pending";
     else throw new StripeError("bad_response", null);
   } else throw new StripeError("bad_response", null);
 

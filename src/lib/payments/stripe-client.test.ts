@@ -85,6 +85,14 @@ describe("parseSession", () => {
     expect(parseSession(session({ status: "complete", payment_intent: { status: "canceled" } })).status).toBe("failed");
   });
 
+  it("no_payment_required: paid only for a 0 total (100 % coupon, Mail Club session), never thrown", () => {
+    const free = parseSession(session({ status: "complete", payment_status: "no_payment_required", amount_total: 0, metadata: {} }));
+    expect(free).toMatchObject({ status: "paid", amountCents: 0, orderId: null });
+    // Not a 0 total: nothing proves it was paid.
+    expect(parseSession(session({ status: "complete", payment_status: "no_payment_required" })).status).toBe("pending");
+    expect(() => parseSession(session({ status: "complete", payment_status: "weird" }))).toThrow(StripeError);
+  });
+
   it("reads the refunded amount from the expanded charge", () => {
     const refunded = session({ status: "complete", payment_status: "paid", payment_intent: { status: "succeeded", latest_charge: { amount_refunded: 500 } } });
     expect(parseSession(refunded)).toMatchObject({ status: "paid", refundedCents: 500 });

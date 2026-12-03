@@ -3,6 +3,7 @@ import { FieldValue, Timestamp, type DocumentData } from "firebase-admin/firesto
 import { accountConfig } from "@/config/commerce";
 import type { Order } from "@/lib/commerce-types";
 import { adminDb } from "@/lib/firebase/admin-db";
+import { listUserDeliveries, listUserSubscriptions } from "@/lib/subscriptions/repository";
 import type { AddressInput } from "./validation";
 
 /**
@@ -13,6 +14,7 @@ import type { AddressInput } from "./validation";
  * users/{uid}/addresses/{id}        up to accountConfig.maxAddresses
  * orders/{id}                       customerUid set for account orders (Lot 4)
  * dataRequests/{id}                 export / deletion requests, handled by the admin
+ * The export also carries the Mail Club subscriptions and packs (with their delivery address).
  */
 
 export type Profile = {
@@ -211,11 +213,13 @@ function omit<T extends object, K extends keyof T>(value: T, key: K): Omit<T, K>
 
 /** Everything stored about the user (GDPR right of access / portability). */
 export async function exportUserData(uid: string, email: string) {
-  const [profile, addresses, ordersSnap, requests] = await Promise.all([
+  const [profile, addresses, ordersSnap, requests, mailClubSubscriptions, mailClubPacks] = await Promise.all([
     getProfile(uid, email),
     listAddresses(uid),
     adminDb().collection("orders").where("customerUid", "==", uid).get(),
     listOwnDataRequests(uid),
+    listUserSubscriptions(uid),
+    listUserDeliveries(uid),
   ]);
   return {
     exportedAt: new Date().toISOString(),
@@ -223,5 +227,9 @@ export async function exportUserData(uid: string, email: string) {
     addresses: addresses.map((a) => omit(a, "id")),
     orders: ordersSnap.docs.map((d) => toOrder(d.id, d.data())),
     dataRequests: requests.map((r) => omit(r, "uid")),
+    mailClub: {
+      subscriptions: mailClubSubscriptions.map((s) => omit(s, "uid")),
+      packs: mailClubPacks.map((p) => omit(p, "uid")),
+    },
   };
 }

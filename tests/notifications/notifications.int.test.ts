@@ -152,6 +152,21 @@ describe("Mail Club e-mails", () => {
     expect(testOutbox().sent).toHaveLength(2);
   });
 
+  it("cancellation: one confirmation, from the account page then the Stripe webhooks", async () => {
+    const cancelled = view({ cancelAtPeriodEnd: true });
+    // Account page (cancelMailClub), then customer.subscription.updated, resent, and a late past_due update.
+    await Promise.all([notifyMailClub(cancelled, T0), notifyMailClub(cancelled, T0)]);
+    await notifyMailClub(cancelled, new Date(T0.getTime() + 60_000));
+    await notifyMailClub({ ...cancelled, status: "past_due" }, T0);
+    const mails = sent("Résiliation");
+    expect(mails).toHaveLength(1);
+    expect(mails[0].to).toBe(EMAIL);
+    // Ended or never paid: no confirmation.
+    await notifyMailClub(view({ id: "sub_ended", status: "canceled", cancelAtPeriodEnd: true }), T0);
+    await notifyMailClub(view({ id: "sub_inc", status: "incomplete", cancelAtPeriodEnd: true }), T0);
+    expect(sent("Résiliation")).toHaveLength(1);
+  });
+
   it("no welcome for an old subscription, nor for one not yet paid", async () => {
     const old = Math.floor(T0.getTime() / 1000) - 40 * 86400;
     await notifyMailClub(view({ startedAt: old }), T0);

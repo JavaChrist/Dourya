@@ -75,6 +75,8 @@ describe("parseInvoice", () => {
     expect(parseInvoice({ ...base, livemode: true }).livemode).toBe(true);
     expect(parseInvoice({ ...base, subscription: { id: "sub_old" } }).subscriptionId).toBe("sub_old");
     expect(parseInvoice({ ...base, status: "open", amount_paid: 0 })).toMatchObject({ subscriptionId: null, paid: false });
+    // 100 % coupon: Stripe closes a 0 invoice as paid.
+    expect(parseInvoice({ ...base, amount_paid: 0 })).toMatchObject({ paid: true, amountPaidCents: 0 });
   });
 
   it("rejects a bad id or amount", () => {
@@ -122,10 +124,18 @@ describe("createSubscriptionClient", () => {
     const { call } = fakeCall((c) =>
       c.path.endsWith("cs_test_pay")
         ? { id: "cs_test_pay", mode: "payment" }
-        : { id: "cs_test_sub", mode: "subscription", status: "complete", client_reference_id: "user_1", subscription: "sub_abc" },
+        : c.path.endsWith("cs_test_free")
+          ? { id: "cs_test_free", mode: "subscription", status: "complete", payment_status: "no_payment_required", client_reference_id: "user_1", subscription: "sub_free" }
+          : c.path.endsWith("cs_test_unpaid")
+            ? { id: "cs_test_unpaid", mode: "subscription", status: "complete", payment_status: "unpaid", client_reference_id: "user_1", subscription: "sub_u" }
+            : { id: "cs_test_sub", mode: "subscription", status: "complete", payment_status: "paid", client_reference_id: "user_1", subscription: "sub_abc" },
     );
     const client = createSubscriptionClient(call);
     expect(await client.getSubscriptionCheckout("cs_test_sub")).toEqual({ id: "cs_test_sub", uid: "user_1", subscriptionId: "sub_abc", complete: true });
+    // 100 % coupon: nothing to pay, the subscription is complete.
+    expect((await client.getSubscriptionCheckout("cs_test_free")).complete).toBe(true);
+    // Payment still processing: not complete, the webhook saves it later.
+    expect((await client.getSubscriptionCheckout("cs_test_unpaid")).complete).toBe(false);
     await expect(client.getSubscriptionCheckout("cs_test_pay")).rejects.toThrow(StripeError);
     await expect(client.getSubscriptionCheckout("../x")).rejects.toThrow(StripeError);
   });
