@@ -12,7 +12,7 @@ export const metadata: Metadata = {
   alternates: { canonical: "/infos/cgv" },
 };
 
-const VERSION = "20 novembre 2026";
+const VERSION = "3 décembre 2026";
 const CONTACT = "contact@dourya.fr";
 const ADDRESS = "5, rue Maurice Fonvieille, 31120 Portet-sur-Garonne, France";
 
@@ -156,16 +156,9 @@ export default function CgvPage() {
           avant la commande.
         </p>
         <p>
-          La Boutique livre en France métropolitaine, dans les destinations d’outre-mer desservies, en Belgique, au
-          Luxembourg et en Suisse. Le Mail Club est livré uniquement en France métropolitaine. L’offre postale utilisée
-          dépend du poids emballé, du format et de la destination.
-        </p>
-        <p>
-          Pour la Boutique, si la destination ou les caractéristiques de l’envoi ne permettent pas de calculer un tarif
-          standard, le client peut demander un devis à <Mail />. Le devis précise le montant des frais de port et le
-          délai de livraison. Le client peut accepter cette proposition avant de payer. Les envois de marchandises vers
-          l’outre-mer et la Suisse font l’objet des formalités douanières applicables. Des taxes ou des frais
-          d’importation peuvent s’appliquer selon la destination.
+          La Boutique et le Mail Club livrent uniquement en France métropolitaine, Corse comprise. Les adresses
+          situées en outre-mer ou à Monaco ne sont pas acceptées. L’offre postale utilisée dépend du poids emballé et
+          du format de l’envoi.
         </p>
         <p>
           Si le délai de livraison annoncé est dépassé, le client peut demander par écrit à DOURYA d’effectuer la

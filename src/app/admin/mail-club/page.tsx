@@ -6,6 +6,7 @@ import { Card, formatDate, secondaryButton } from "@/components/account/ui";
 import { AdminHeader, CatalogClosed } from "@/components/admin/catalog/shared";
 import { MarkSentButton } from "@/components/admin/mail-club/MarkSentButton";
 import { NewPackForm } from "@/components/admin/mail-club/NewPackForm";
+import { isMetropolitanFrancePostcode } from "@/lib/account/validation";
 import { requireAdmin } from "@/lib/auth/dal";
 import { catalogAdminState } from "@/lib/catalog/admin-gate";
 import { formatPrice } from "@/lib/format";
@@ -96,7 +97,13 @@ async function MailClubAdmin() {
                         {d.shipping.name}, {d.shipping.line1}
                         {d.shipping.line2 ? `, ${d.shipping.line2}` : ""}, {d.shipping.postalCode} {d.shipping.city} ({d.shipping.country})
                       </address>
-                    ) : (
+                    ) : null}
+                    {d.shipping && (d.shipping.country !== "FR" || !isMetropolitanFrancePostcode(d.shipping.postalCode)) ? (
+                      <p className="text-sm font-bold text-pink-strong">
+                        Adresse hors France métropolitaine : ne pas expédier avant d&apos;avoir vu la situation avec l&apos;abonné.
+                      </p>
+                    ) : null}
+                    {d.shipping ? null : (
                       <p className="text-sm font-bold text-pink-strong">Adresse manquante : voir l&apos;abonnement dans Stripe.</p>
                     )}
                   </div>

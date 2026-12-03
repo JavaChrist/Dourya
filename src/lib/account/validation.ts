@@ -33,6 +33,16 @@ export type AddressInput = ShippingAddress & { label?: string };
 
 const POSTAL: Record<string, RegExp> = { FR: /^\d{5}$/ };
 
+/**
+ * Delivery is limited to metropolitan France (Corsica included). Postcodes
+ * 97xxx (overseas departments and Saint-Pierre-et-Miquelon, Saint-Barthélemy,
+ * Saint-Martin) and 98xxx (Monaco and overseas collectivities) are refused:
+ * neither the rates nor the terms cover them.
+ */
+export function isMetropolitanFrancePostcode(postalCode: string): boolean {
+  return /^\d{5}$/.test(postalCode) && !/^9[78]/.test(postalCode);
+}
+
 /** Validates a shipping address sent by the browser (every field is re-checked on the server). */
 export function validateAddress(input: Record<string, unknown>): Validated<AddressInput> {
   const errors: FieldErrors = {};
@@ -55,6 +65,8 @@ export function validateAddress(input: Record<string, unknown>): Validated<Addre
   if (!accountConfig.addressCountries.some((c) => c.code === country)) errors.country = "Pays non disponible.";
   const postalPattern = POSTAL[country] ?? /^[A-Z0-9 -]{2,10}$/;
   if (!postalPattern.test(postalCode)) errors.postalCode = "Code postal invalide.";
+  else if (country === "FR" && !isMetropolitanFrancePostcode(postalCode))
+    errors.postalCode = "Livraison en France métropolitaine uniquement (outre-mer et Monaco non desservis).";
 
   if (Object.keys(errors).length > 0) return { ok: false, errors };
   return {
