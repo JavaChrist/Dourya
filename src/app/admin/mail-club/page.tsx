@@ -14,6 +14,7 @@ import { LIVE_STATUSES } from "@/lib/payments/stripe-subscriptions";
 import { packMonthLabel, splitPublished } from "@/lib/subscriptions/packs";
 import { listPacks } from "@/lib/subscriptions/packs-repository";
 import { listDeliveries, listSubscriptions } from "@/lib/subscriptions/repository";
+import { getWithdrawal } from "@/lib/withdrawals/repository";
 
 export const metadata: Metadata = { title: "Mail Club" };
 
@@ -68,6 +69,9 @@ async function MailClubAdmin() {
   const [allToSend, allSubs] = await Promise.all([listDeliveries("to_send"), listSubscriptions()]);
   // TEST data (Stripe test mode) is kept apart: never posted, never counted.
   const toSend = allToSend.filter((d) => !d.test);
+  // A subscriber who withdrew: the pack stays in the list (the decision is DOURYA's) but is flagged.
+  const subIds = [...new Set(toSend.map((d) => d.subscriptionId))];
+  const withdrawals = new Map((await Promise.all(subIds.map(async (id) => [id, await getWithdrawal("mail_club", id)] as const))).filter(([, w]) => w !== null));
   const live = allSubs.filter((s) => !s.test && LIVE_STATUSES.includes(s.status));
   const cancelling = live.filter((s) => s.cancelAtPeriodEnd).length;
   const testSubs = allSubs.filter((s) => s.test);
@@ -106,6 +110,15 @@ async function MailClubAdmin() {
                     {d.addressAlert === "stripe_changed" ? (
                       <p className="text-sm font-bold text-pink-strong">
                         L&apos;adresse a été modifiée chez Stripe après la souscription : l&apos;adresse affichée est celle validée sur dourya.fr. Vérifier avec l&apos;abonné avant l&apos;envoi.
+                      </p>
+                    ) : null}
+                    {withdrawals.has(d.subscriptionId) ? (
+                      <p className="text-sm font-bold text-pink-strong">
+                        Abonné rétracté le {formatDate(withdrawals.get(d.subscriptionId)!.receivedAt)} : ne pas expédier avant d&apos;avoir traité la{" "}
+                        <Link href="/admin/retractations" className="underline">
+                          rétractation
+                        </Link>
+                        .
                       </p>
                     ) : null}
                     {d.shipping ? null : (

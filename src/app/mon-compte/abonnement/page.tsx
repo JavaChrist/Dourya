@@ -100,11 +100,15 @@ async function SubscriptionContent({ searchParams }: { searchParams: PageProps<"
       {live && sub.cancelAtPeriodEnd && (
         <Notice tone="info">Résiliation enregistrée : aucun nouveau prélèvement. Le pack déjà payé vous sera envoyé.</Notice>
       )}
-      {live && !sub.cancelAtPeriodEnd && <CancelSubscription endLabel={end || "la fin du mois payé"} />}
-      {withdrawal ? (
+      {withdrawal && (
         <Notice tone="info">Rétractation reçue le {formatDate(withdrawal.receivedAt)}. Nous revenons vers vous pour le remboursement.</Notice>
-      ) : (
-        live && <WithdrawSubscription />
+      )}
+      {/* Two different ways to end the contract, each in its own titled box so they are never mistaken for each other. */}
+      {live && (!sub.cancelAtPeriodEnd || !withdrawal) && (
+        <div className="grid gap-4 sm:grid-cols-2">
+          {!sub.cancelAtPeriodEnd && <CancelSubscription endLabel={end || "la fin du mois payé"} />}
+          {!withdrawal && <WithdrawSubscription />}
+        </div>
       )}
       {!live && (
         <ButtonLink href="/infos/mail-club" variant="alt" className="border-2 border-secondary">
