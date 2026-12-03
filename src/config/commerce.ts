@@ -31,8 +31,11 @@ export const commerceConfig = {
   maxQuantityPerLine: 10,
   /** Max number of distinct lines accepted by the server. */
   maxCartLines: 50,
-  /** Checkout opens in Lot 4.3 (Stripe). Demo products are never purchasable. */
-  checkoutEnabled: false,
+  /**
+   * Sales open on dourya.fr (opening PR, 3 December 2026). Demo products are
+   * never purchasable. Set back to false to close the checkout at once.
+   */
+  checkoutEnabled: true,
   /** Shipping is computed in Lot 4: no estimate is shown before that. */
   shippingEstimateEnabled: false,
   /**
@@ -59,10 +62,11 @@ export const commerceConfig = {
 export const paymentConfig = {
   provider: "stripe",
   /**
-   * A live Stripe key (sk_live_...) is refused while this is false: only test
-   * payments can be made until the merchant validates the go-live.
+   * A live Stripe key (sk_live_/rk_live_) is accepted on the production
+   * deployment only (opening PR, 3 December 2026). Previews keep a test key.
+   * Set back to false to refuse any real payment.
    */
-  allowLive: false,
+  allowLive: true,
   /**
    * Lets the demo products go through checkout, with a Stripe TEST key only,
    * to run the test scenarios before real products exist. Never with a live key.

@@ -17,6 +17,7 @@ const ready: ReadinessInput = {
   databaseId: undefined,
   siteOrigin: "https://dourya.fr",
   productionOrigin: "https://dourya.fr",
+  sirenSet: true,
 };
 
 const check = (input: ReadinessInput, id: string) => readinessChecks(input).find((c) => c.id === id)!;
@@ -38,9 +39,10 @@ describe("readinessChecks", () => {
       checkoutEnabled: false,
       taxConfirmed: false,
       listed: [product({ isDemo: true })],
+      sirenSet: false,
     };
     const failed = readinessChecks(today).filter((c) => !c.ok).map((c) => c.id);
-    expect(failed).toEqual(["stripe_key", "payment_methods", "tax", "products", "demo", "allow_live", "checkout", "mail_club"]);
+    expect(failed).toEqual(["stripe_key", "payment_methods", "tax", "products", "demo", "siren", "allow_live", "checkout", "mail_club"]);
     expect(isReady(readinessChecks(today))).toBe(false);
   });
 
@@ -86,6 +88,11 @@ describe("readinessChecks", () => {
     ];
     expect(check({ ...ready, listed }, "products").ok).toBe(false);
     expect(check({ ...ready, listed: [...listed, product({ id: "d", variants: [variant({ stockMode: "stocked", stock: 3 })] })] }, "products").ok).toBe(true);
+  });
+
+  it("blocks the opening while the SIREN is missing", () => {
+    expect(check({ ...ready, sirenSet: false }, "siren")).toMatchObject({ ok: false, required: true });
+    expect(isReady(readinessChecks({ ...ready, sirenSet: false }))).toBe(false);
   });
 
   it("refuses a preview, the test database and another site address", () => {

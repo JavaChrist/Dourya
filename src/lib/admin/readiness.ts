@@ -31,6 +31,8 @@ export type ReadinessInput = {
   databaseId: string | undefined;
   siteOrigin: string;
   productionOrigin: string;
+  /** legalIdentity.siren is a valid 9-digit number (shown on the legal pages). */
+  sirenSet: boolean;
 };
 
 export type ReadinessCheck = {
@@ -171,6 +173,15 @@ export function readinessChecks(input: ReadinessInput): ReadinessCheck[] {
       label: "Adresse du site",
       ok: input.siteOrigin === input.productionOrigin,
       detail: input.siteOrigin,
+      required: true,
+    },
+    {
+      id: "siren",
+      label: "SIREN dans les mentions légales",
+      ok: input.sirenSet,
+      detail: input.sirenSet
+        ? "Affiché sur les mentions légales et la politique de confidentialité."
+        : "legalIdentity.siren vide (src/config/legal.ts) : les pages affichent « en cours d’attribution ».",
       required: true,
     },
     {

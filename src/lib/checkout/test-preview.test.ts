@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { checkoutSwitch, firestoreDatabaseId, isTestPreviewCheckout } from "./test-preview";
 
-// commerceConfig.checkoutEnabled is false in the real config: flipped here only, per test.
+// commerceConfig.checkoutEnabled is mocked: closed by default, opened per test.
 const config = vi.hoisted(() => ({ open: false }));
 vi.mock("@/config/commerce", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/config/commerce")>();

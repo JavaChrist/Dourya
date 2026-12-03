@@ -1,36 +1,10 @@
-# Contact (projet)
+# Contact DOURYA
 
-> **Statut : projet à valider par DOURYA, non publié.**
-> La page https://dourya.fr/infos/contact affiche toujours « Contenu à venir ». Il n'existe **pas de formulaire de contact** dans le code : la page proposée ne contient que des coordonnées. Un formulaire serait un développement séparé (anti-spam, stockage, RGPD).
-
----
-
-## Nous écrire
-
-- **E-mail** : contact@dourya.fr
-- **Délai de réponse** : [À compléter par DOURYA, par exemple « sous 2 jours ouvrés »]
-- **Téléphone** : [À compléter, **obligatoire** pour la vente à distance (art. L. 111-1 et R. 111-1 du Code de la consommation), avec les horaires de joignabilité]
-
-## Courrier
-
-DOURYA — Lizzie Grohens
-5, rue Maurice Fonvieille
-31120 Portet-sur-Garonne
-
-## Avant d'écrire
-
-- **Suivre une commande** : *Mon compte → Mes commandes*.
-- **Se rétracter** : la [rétractation en ligne](/retractation).
-- **Résilier le Mail Club** : *Mon compte → Abonnement*.
-- **Vos données** (export, suppression) : *Mon compte → Mes données*.
-- **Livraison et retours** : [page dédiée](/infos/livraison-retours).
-
-## Réseaux sociaux
-
-[À compléter par DOURYA : comptes officiels éventuels (Instagram…), ou retirer la section.]
-
----
+> **Statut : texte validé par DOURYA le 3 décembre 2026, publié avec la PR d'ouverture.**
+> Le texte publié vit dans le code : `src/app/infos/contact/page.tsx` (page https://dourya.fr/infos/contact). L'identité du vendeur (adresse, téléphone, SIREN, version) est dans `src/config/legal.ts`.
+> Toute modification se fait dans la page, puis la date `legalIdentity.version` est mise à jour.
 
 ## Notes pour l'équipe (à ne pas publier)
 
-- `site.contactEmail` est vide dans `src/config/site.ts`. À renseigner avec contact@dourya.fr **après** avoir vérifié que la boîte reçoit bien (test d'envoi réel), puisque les CGV et les e-mails de rétractation y renvoient déjà.
+- Il n'existe pas de formulaire de contact : la page ne contient que des coordonnées. Un formulaire serait un développement séparé (anti-spam, stockage, RGPD).
+- Coordonnées : `src/config/legal.ts`. Réseaux sociaux : `socialLinks` dans `src/config/site.ts`.

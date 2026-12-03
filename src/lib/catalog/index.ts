@@ -16,7 +16,7 @@ import { isListed, isShown, visibleCategories, visibleCollections } from "./visi
  * - dourya.fr (mode "production"): the NEW visible rubriques and the NEW
  *   published products that are still ready (publish.ts). A fixture or a demo
  *   product is never replaced, a slug already taken is ignored, drafts and
- *   archived records stay private. Payment stays closed (checkoutEnabled).
+ *   archived records stay private. Payment follows checkoutEnabled.
  * - stripe-test preview (mode "test"): the stored records on top of the
  *   fixtures; a stored product is published by the same rules, else a draft.
  *

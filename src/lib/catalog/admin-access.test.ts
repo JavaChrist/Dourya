@@ -162,7 +162,7 @@ describe("public shop of dourya.fr", () => {
     return GET(new Request("https://dourya.fr/x"), { params: Promise.resolve({ productId: "p-sticker-lune", file }) });
   };
 
-  it("lists a complete published product, with its public photo, and keeps checkout closed", async () => {
+  it("lists a complete published product, with its public photo, and sellable", async () => {
     stored.cachedStoredCatalog.mockResolvedValue({ categories: [working], products: [await complete()] });
     const catalog = await import("@/lib/catalog");
     const listed = await catalog.getListedProducts();
@@ -172,7 +172,7 @@ describe("public shop of dourya.fr", () => {
     const { default: sitemap } = await import("@/app/sitemap");
     expect((await sitemap()).some((e) => e.url.endsWith("/produits/sticker-lune"))).toBe(true);
     const { commerceConfig } = await import("@/config/commerce");
-    expect(commerceConfig.checkoutEnabled).toBe(false);
+    expect(commerceConfig.checkoutEnabled).toBe(true);
 
     session.state = { status: "none" };
     const res = await publicPhoto();

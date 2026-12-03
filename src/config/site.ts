@@ -50,15 +50,15 @@ export function siteOrigin(): string {
 }
 
 /**
- * Site-wide settings. Contact details, social links and legal information are
- * left empty on purpose: they must come from DOURYA, never be invented.
+ * Site-wide settings. Contact details and social links were provided by DOURYA
+ * (3 December 2026); the seller identity lives in src/config/legal.ts.
  */
 export const site = {
   name: "DOURYA",
   description: "Illustrations et créations originales : prints, stickers et porte-clés.",
   locale: "fr-FR",
-  /** Fill when known, e.g. "bonjour@exemple.fr". Empty = shown as "à compléter". */
-  contactEmail: "",
+  /** Shown in the footer. Empty = shown as "à compléter". */
+  contactEmail: "contact@dourya.fr",
 };
 
 /**
@@ -84,8 +84,11 @@ export function buildNav(categories: Category[], limit = Infinity): NavItem[] {
 /** Copyright holder shown in the footer. */
 export const copyrightHolder = "JavaChrist";
 
-/** Empty until DOURYA provides the real accounts. */
-export const socialLinks: SocialLink[] = [];
+/** Official accounts given by DOURYA (tracking parameters removed). */
+export const socialLinks: SocialLink[] = [
+  { network: "instagram", label: "Instagram", href: "https://www.instagram.com/dourya.shop" },
+  { network: "tiktok", label: "TikTok", href: "https://www.tiktok.com/@dourya_shop" },
+];
 
 export const infoPages: InfoPage[] = [
   { slug: "contact", title: "Contact" },

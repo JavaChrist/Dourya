@@ -38,7 +38,7 @@ export function isMailClubTestAccount(env: Env, keyMode: StripeMode | null, uid:
  * - the stripe-test preview (test database, test key);
  * - real subscriptions: production, live key AND mailClubConfig.liveEnabled
  *   (false: the go-live is a separate decision). Independent of the shop
- *   checkout, which stays closed.
+ *   checkout.
  * Everyone else sees « L'abonnement en ligne ouvrira prochainement ».
  */
 export function mailClubSwitch(env: Env, keyMode: StripeMode | null, uid: string | null): MailClubSwitch {

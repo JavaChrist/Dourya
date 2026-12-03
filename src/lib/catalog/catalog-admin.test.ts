@@ -29,8 +29,8 @@ describe("catalogue admin gate", () => {
     expect(catalogCategoriesMerged(preview)).toBe(true);
     expect(catalogCategoriesMerged({})).toBe(false);
     expect(catalogCategoriesMerged({ VERCEL_ENV: "preview", VERCEL_GIT_COMMIT_REF: "main" })).toBe(false);
-    // Payment stays closed on dourya.fr.
-    expect(commerceConfig.checkoutEnabled).toBe(false);
+    // Sales are open on dourya.fr; a preview never opens them for real.
+    expect(commerceConfig.checkoutEnabled).toBe(true);
     expect(isTestPreviewCheckout({ ...production, CHECKOUT_ENABLED: "true" }, "test")).toBe(false);
   });
 
