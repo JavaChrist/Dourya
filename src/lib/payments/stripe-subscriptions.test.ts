@@ -112,6 +112,8 @@ describe("createSubscriptionClient", () => {
     expect(body.get("customer_email")).toBeNull();
     expect([...body.keys()].some((k) => k.startsWith("shipping_address_collection"))).toBe(false);
     expect([...body.keys()].some((k) => k.startsWith("payment_method_types"))).toBe(false);
+    expect(body.getAll("allowed_payment_method_types[0]")).toEqual(["card"]);
+    expect([...body.keys()].filter((k) => k.startsWith("allowed_payment_method_types"))).toHaveLength(1);
     expect(body.get("subscription_data[metadata][uid]")).toBe("user_1");
     expect(body.get("metadata[kind]")).toBe("mail_club");
   });

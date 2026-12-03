@@ -1,5 +1,5 @@
 import "server-only";
-import { acceptedKeyMode, createStripeCaller, createStripeClient, stripeKeyMode, type StripeClient, type StripeMode } from "./stripe-client";
+import { acceptedKeyMode, createStripeCaller, createStripeClient, readPaymentMethodSettings, stripeKeyMode, type PaymentMethodsReading, type StripeClient, type StripeMode } from "./stripe-client";
 import { createSubscriptionClient, type SubscriptionClient } from "./stripe-subscriptions";
 import { logEvent } from "@/lib/log";
 
@@ -29,6 +29,14 @@ export function getStripe(): StripeAccess | null {
   if (raw === "live" && !mode) logEvent("stripe_live_key_refused", { env: process.env.VERCEL_ENV ?? "local" });
   if (!key || !mode) return null;
   return { client: createStripeClient(key), mode, subscriptions: createSubscriptionClient(createStripeCaller(key)) };
+}
+
+/** Payment method configuration of the account behind this deployment's key ("Prêt à ouvrir", read only). */
+export async function readPaymentMethods(): Promise<PaymentMethodsReading> {
+  const key = process.env.STRIPE_SECRET_KEY?.trim();
+  const mode = stripeMode();
+  if (!key || !mode) return { status: "no_key" };
+  return readPaymentMethodSettings(createStripeCaller(key), mode);
 }
 
 /** Webhook signing secret, null when missing or malformed. */

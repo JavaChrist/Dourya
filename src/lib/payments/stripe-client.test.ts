@@ -1,5 +1,19 @@
 import { describe, expect, it, vi } from "vitest";
-import { STRIPE_API, acceptedKeyMode, isCardOnly, StripeError, createStripeClient, encodeForm, isStripeCheckoutUrl, parseSession, stripeErrorDetail, stripeKeyIssue, stripeKeyMode } from "./stripe-client";
+import {
+  STRIPE_API,
+  acceptedKeyMode,
+  isCardOnly,
+  StripeError,
+  createStripeClient,
+  encodeForm,
+  isStripeCheckoutUrl,
+  parsePaymentMethodSettings,
+  parseSession,
+  readPaymentMethodSettings,
+  stripeErrorDetail,
+  stripeKeyIssue,
+  stripeKeyMode,
+} from "./stripe-client";
 
 // Fictitious key and ids: never a real Stripe value.
 const KEY = `sk_test_${"x".repeat(24)}`;
@@ -155,6 +169,9 @@ describe("createStripeClient", () => {
     const form = Object.fromEntries(new URLSearchParams(String(init.body)));
     // Stripe refuses payment_method_types: methods come from the dashboard.
     expect(Object.keys(form).some((k) => k.startsWith("payment_method_types"))).toBe(false);
+    // Card only, asked explicitly with its replacement.
+    expect(Object.keys(form).filter((k) => k.startsWith("allowed_payment_method_types"))).toEqual(["allowed_payment_method_types[0]"]);
+    expect(form["allowed_payment_method_types[0]"]).toBe("card");
     expect(form).toMatchObject({
       mode: "payment",
       client_reference_id: "ord_1",
@@ -227,5 +244,52 @@ describe("stripeErrorDetail", () => {
   it("maps the missing account name message to a fixed label", () => {
     const detail = stripeErrorDetail({ error: { type: "invalid_request_error", message: "In order to use Checkout, you must set an account or business name at https://dashboard.stripe.com/account." } });
     expect(detail).toEqual({ type: "invalid_request_error", code: "account_name_missing", param: undefined });
+  });
+});
+
+describe("payment method configuration (Prêt à ouvrir)", () => {
+  const pref = (available: boolean) => ({ available, display_preference: { overridable: null, preference: available ? "on" : "off", value: available ? "on" : "off" } });
+  const config = (over: Record<string, unknown> = {}) => ({
+    id: "pmc_default",
+    object: "payment_method_configuration",
+    active: true,
+    is_default: true,
+    livemode: false,
+    name: "Default",
+    parent: null,
+    application: null,
+    card: pref(true),
+    link: pref(false),
+    apple_pay: pref(true),
+    google_pay: pref(true),
+    bancontact: pref(false),
+    ...over,
+  });
+
+  it("reads card and Link from the default configuration; card wallets are not a problem", () => {
+    expect(parsePaymentMethodSettings({ data: [config()] })).toEqual({ card: true, link: false, others: [] });
+    expect(parsePaymentMethodSettings({ data: [config({ link: pref(true), bancontact: pref(true) })] })).toEqual({ card: true, link: true, others: ["bancontact"] });
+  });
+
+  it("uses the account's own default, active configuration only", () => {
+    const other = config({ id: "pmc_other", is_default: false, link: pref(true) });
+    const inactive = config({ id: "pmc_old", active: false, link: pref(true) });
+    const child = config({ id: "pmc_child", parent: "pmc_platform", link: pref(true) });
+    expect(parsePaymentMethodSettings({ data: [other, inactive, child, config()] })?.link).toBe(false);
+    expect(parsePaymentMethodSettings({ data: [other] })).toBeNull();
+    expect(parsePaymentMethodSettings({})).toBeNull();
+    expect(parsePaymentMethodSettings(null)).toBeNull();
+  });
+
+  it("only reads (GET) and turns errors into a category", async () => {
+    const calls: unknown[][] = [];
+    const ok = await readPaymentMethodSettings(async (...args) => (calls.push(args), { data: [config()] }), "test");
+    expect(ok).toEqual({ status: "read", mode: "test", settings: { card: true, link: false, others: [] } });
+    expect(calls).toEqual([["/payment_method_configurations?limit=100"]]);
+    const denied = await readPaymentMethodSettings(async () => {
+      throw new StripeError("unauthorized", 403);
+    }, "live");
+    expect(denied).toEqual({ status: "unreadable", category: "unauthorized" });
+    expect(await readPaymentMethodSettings(async () => ({ data: [] }), "live")).toEqual({ status: "unreadable", category: "bad_response" });
   });
 });

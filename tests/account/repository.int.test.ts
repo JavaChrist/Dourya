@@ -13,6 +13,7 @@ import {
   markDataRequestDone,
 } from "@/lib/account/repository";
 import { adminDb } from "@/lib/firebase/admin-db";
+import { saveAccountCart } from "@/lib/cart/account-cart";
 import { checkRateLimit } from "@/lib/security/rate-limit";
 import { FirestoreRateLimitStore } from "@/lib/security/firestore-rate-limit-store";
 
@@ -42,6 +43,15 @@ describe("orders: a customer sees only her own", () => {
     const data = await exportUserData("alice", "alice@example.test");
     expect(data.orders.map((o) => o.id)).toEqual(["o-alice"]);
     expect(JSON.stringify(data)).not.toContain("o-bob");
+  });
+
+  it("the export carries the account cart, only the user's, without the sync fields", async () => {
+    await saveAccountCart("alice", [{ productId: "sticker-a", variantId: "v1", quantity: 2 }]);
+    await saveAccountCart("bob", [{ productId: "sticker-bob", variantId: "v1", quantity: 1 }]);
+    const data = await exportUserData("alice", "alice@example.test");
+    expect(data.cart).toEqual([{ productId: "sticker-a", variantId: "v1", quantity: 2 }]);
+    expect(JSON.stringify(data)).not.toContain("sticker-bob");
+    expect(JSON.stringify(data.cart)).not.toMatch(/mergeIds|"rev"/);
   });
 
   it("the export carries the Mail Club subscription and packs with their address, only the user's", async () => {

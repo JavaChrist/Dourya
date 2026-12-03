@@ -49,10 +49,12 @@ export const commerceConfig = {
 } as const;
 
 /**
- * Stripe payment settings. Payment methods are not sent with the Checkout
- * Session (Stripe no longer accepts payment_method_types): they are chosen in
- * the Stripe dashboard (Settings > Payment methods), card at least. Amounts
- * are always in EUR cents, recomputed on the server.
+ * Stripe payment settings. Every Checkout Session asks for the card only with
+ * `allowed_payment_method_types` (Stripe refuses `payment_method_types` since
+ * API 2026-09-30.endive), and the server refuses any session Stripe answers
+ * with another type (Link...). Link must also be off in the Stripe dashboard
+ * (Settings > Payment methods, test and live): "Prêt à ouvrir" checks it.
+ * Amounts are always in EUR cents, recomputed on the server.
  */
 export const paymentConfig = {
   provider: "stripe",

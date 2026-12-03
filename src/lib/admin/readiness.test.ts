@@ -6,6 +6,7 @@ const ready: ReadinessInput = {
   vercelEnv: "production",
   keyMode: "live",
   webhookSecretSet: true,
+  paymentMethods: { status: "read", mode: "live", settings: { card: true, link: false, others: [] } },
   email: { mode: "resend", missing: [] },
   allowLive: true,
   checkoutEnabled: true,
@@ -32,14 +33,32 @@ describe("readinessChecks", () => {
     const today: ReadinessInput = {
       ...ready,
       keyMode: "test",
+      paymentMethods: { status: "read", mode: "test", settings: { card: true, link: true, others: [] } },
       allowLive: false,
       checkoutEnabled: false,
       taxConfirmed: false,
       listed: [product({ isDemo: true })],
     };
     const failed = readinessChecks(today).filter((c) => !c.ok).map((c) => c.id);
-    expect(failed).toEqual(["stripe_key", "tax", "products", "demo", "allow_live", "checkout", "mail_club"]);
+    expect(failed).toEqual(["stripe_key", "payment_methods", "tax", "products", "demo", "allow_live", "checkout", "mail_club"]);
     expect(isReady(readinessChecks(today))).toBe(false);
+  });
+
+  it("requires the card on and Link off in the Stripe payment method configuration", () => {
+    const pm = (paymentMethods: ReadinessInput["paymentMethods"]) => check({ ...ready, paymentMethods }, "payment_methods");
+    expect(pm(ready.paymentMethods)).toMatchObject({ ok: true, required: true, detail: "Compte live : carte activée ; Link désactivé." });
+    const link = pm({ status: "read", mode: "test", settings: { card: true, link: true, others: [] } });
+    expect(link.ok).toBe(false);
+    expect(link.detail).toContain("Compte test");
+    expect(link.detail).toContain("Link activé");
+    expect(pm({ status: "read", mode: "live", settings: { card: false, link: false, others: [] } }).ok).toBe(false);
+    // Other methods are filtered by allowed_payment_method_types: named, not blocking.
+    const others = pm({ status: "read", mode: "live", settings: { card: true, link: false, others: ["bancontact"] } });
+    expect(others.ok).toBe(true);
+    expect(others.detail).toContain("bancontact");
+    expect(pm({ status: "no_key" })).toMatchObject({ ok: false });
+    expect(pm({ status: "unreadable", category: "unauthorized" }).detail).toContain("clé restreinte");
+    expect(isReady(readinessChecks({ ...ready, paymentMethods: { status: "unreadable", category: "network" } }))).toBe(false);
   });
 
   it("names the missing e-mail variables, never a value", () => {

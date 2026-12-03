@@ -1,4 +1,4 @@
-import { StripeError, encodeForm, isCardOnly, isStripeCheckoutUrl, sessionPaymentMethodTypes, type StripeCall } from "./stripe-client";
+import { CARD_ONLY, StripeError, encodeForm, isCardOnly, isStripeCheckoutUrl, sessionPaymentMethodTypes, type StripeCall } from "./stripe-client";
 
 /**
  * Stripe Billing for the Mail Club: a monthly subscription started on the
@@ -173,6 +173,7 @@ export function createSubscriptionClient(call: StripeCall): SubscriptionClient {
       // No shipping_address_collection: the address is the one validated on dourya.fr, carried by the customer.
       const body = encodeForm({
         mode: "subscription",
+        allowed_payment_method_types: CARD_ONLY, // card only, asked explicitly (see CARD_ONLY)
         client_reference_id: input.uid,
         customer: input.customerId,
         locale: "fr",
