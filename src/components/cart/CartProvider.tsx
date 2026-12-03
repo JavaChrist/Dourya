@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { cartStateAction, mergeGuestCartAction, saveAccountCartAction, type CartWriteResult } from "@/app/panier/cart-actions";
 import { CART_LIMITS, lineKey, sanitizeCartItems } from "@/lib/cart/items";
@@ -84,6 +84,15 @@ function dropMergedGuest(mergeId: string): void {
   } catch {
     // ignored
   }
+}
+
+/** Reads the pathname under its own <Suspense>, so the root layout stays prerenderable. */
+function NavigationWatch({ onNavigate }: { onNavigate: () => void }) {
+  const pathname = usePathname();
+  useEffect(() => {
+    onNavigate();
+  }, [pathname, onNavigate]);
+  return null;
 }
 
 function dropLegacyCarts(): void {
@@ -235,12 +244,11 @@ export function CartProvider({ children }: { children: ReactNode }) {
   }, [resolve, flush, show]);
 
   // The sign-out form redirects when the server has cleared the session: tell the other tabs then.
-  const pathname = usePathname();
-  useEffect(() => {
+  const onNavigate = useCallback(() => {
     if (!announceOnNavigation.current) return;
     announceOnNavigation.current = false;
     channel.current?.postMessage("auth-changed");
-  }, [pathname]);
+  }, []);
 
   const commit = useCallback(
     (update: (prev: CartItem[]) => CartItem[]) => {
@@ -293,7 +301,14 @@ export function CartProvider({ children }: { children: ReactNode }) {
     [items, ready, commit, signedIn, signedOut],
   );
 
-  return <CartContext.Provider value={value}>{children}</CartContext.Provider>;
+  return (
+    <CartContext.Provider value={value}>
+      <Suspense fallback={null}>
+        <NavigationWatch onNavigate={onNavigate} />
+      </Suspense>
+      {children}
+    </CartContext.Provider>
+  );
 }
 
 export function useCart(): CartContextValue {
