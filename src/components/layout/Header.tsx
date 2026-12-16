@@ -9,7 +9,11 @@ import { useCart } from "@/components/cart/CartProvider";
 import { Logo } from "@/components/ui/Logo";
 import { SearchBox, type SearchEntry } from "./SearchBox";
 
+/** Header bar: white background, pink text and icons. */
 const iconButton =
+  "flex size-11 items-center justify-center rounded-full text-primary transition hover:bg-primary/10";
+/** Mobile menu (stays pink): white icons. */
+const menuIconButton =
   "flex size-11 items-center justify-center rounded-full text-white transition hover:bg-white/15";
 
 /**
@@ -51,7 +55,7 @@ function HeaderView({ nav, menuNav, searchEntries, pathname }: HeaderProps & { p
   }, [pathname]);
 
   return (
-    <header className="sticky top-0 z-40 bg-primary shadow-[0_2px_0_rgba(43,18,32,0.12)]">
+    <header className="sticky top-0 z-40 border-b border-primary/15 bg-white">
       <div className="mx-auto flex h-16 max-w-6xl items-center gap-2 px-2 sm:px-4 lg:h-20 lg:gap-6 lg:px-6">
         {/* Menu button: mobile, and desktop when the menu holds the rubriques */}
         <button
@@ -61,11 +65,11 @@ function HeaderView({ nav, menuNav, searchEntries, pathname }: HeaderProps & { p
           aria-haspopup="dialog"
           onClick={() => menuRef.current?.showModal()}
         >
-          <Menu aria-hidden className="size-6" />
+          <Menu aria-hidden strokeWidth={3} className="size-7" />
         </button>
 
-        <Link href="/" aria-label="DOURYA, accueil" className="mx-auto shrink-0 rounded-sm lg:mx-0">
-          <Logo priority className="w-28 sm:w-32 lg:w-40" />
+        <Link href="/" aria-label="Dourya Shop, accueil" className="mx-auto min-w-0 shrink rounded-sm lg:mx-0 lg:shrink-0">
+          <Logo variant="shop" priority className="w-40 sm:w-52 lg:w-60 xl:w-72" />
         </Link>
 
         {/* Desktop navigation */}
@@ -78,8 +82,8 @@ function HeaderView({ nav, menuNav, searchEntries, pathname }: HeaderProps & { p
                   <Link
                     href={item.href}
                     aria-current={active ? "page" : undefined}
-                    className={`rounded-full px-2.5 py-2 font-display text-lg whitespace-nowrap font-semibold xl:px-3 xl:text-[1.2rem] text-white transition hover:bg-white/15 ${
-                      active ? "bg-white/20" : ""
+                    className={`rounded-full px-2.5 py-2 font-display text-lg whitespace-nowrap font-semibold uppercase xl:px-3 xl:text-[1.2rem] text-primary transition hover:bg-primary/10 ${
+                      active ? "bg-primary/15" : ""
                     }`}
                   >
                     {item.label}
@@ -129,7 +133,7 @@ function HeaderView({ nav, menuNav, searchEntries, pathname }: HeaderProps & { p
       >
         <div className="flex items-center justify-between px-4 py-3">
           <Logo className="w-28" />
-          <button type="button" className={iconButton} aria-label="Fermer le menu" onClick={closeMenu}>
+          <button type="button" className={menuIconButton} aria-label="Fermer le menu" onClick={closeMenu}>
             <X aria-hidden className="size-6" />
           </button>
         </div>

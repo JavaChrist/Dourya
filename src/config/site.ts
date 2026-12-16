@@ -54,7 +54,7 @@ export function siteOrigin(): string {
  * (3 December 2026); the seller identity lives in src/config/legal.ts.
  */
 export const site = {
-  name: "DOURYA",
+  name: "Dourya Shop",
   description: "Illustrations et créations originales : prints, stickers et porte-clés.",
   locale: "fr-FR",
   /** Shown in the footer. Empty = shown as "à compléter". */
