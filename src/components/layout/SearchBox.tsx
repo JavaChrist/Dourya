@@ -71,7 +71,7 @@ export function SearchBox({
           setOpen(true);
         }}
         onFocus={() => setOpen(true)}
-        className="h-11 w-full rounded-full border-2 border-white/0 bg-white pr-12 pl-4 text-base text-ink placeholder:text-ink-muted focus:border-ink focus:outline-none"
+        className="h-11 w-full rounded-full border-2 border-primary bg-white pr-12 pl-4 text-base text-ink placeholder:text-ink-muted focus:border-ink focus:outline-none"
       />
       <button
         type="submit"
