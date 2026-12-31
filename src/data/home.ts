@@ -169,6 +169,8 @@ export function homeContent(demoShown: boolean, live: LiveSlugs, stored?: Stored
         title: storedMailClub.title,
         description: storedMailClub.description,
         cta: { href: storedMailClub.ctaHref, label: storedMailClub.ctaLabel },
+        // A custom photo replaces the pink envelope. If that photo is no longer served, the illustration stays.
+        image: storedMailClub.image && imageIsLive(storedMailClub.image.src, live) ? storedMailClub.image : undefined,
         isDemo: false,
       }
     : mailClub;

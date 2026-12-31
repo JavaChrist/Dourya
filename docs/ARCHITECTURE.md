@@ -25,7 +25,7 @@ Les liens des e-mails (confirmation, réinitialisation) se lisent sur l'UI des �
 | Besoin | Fichier |
 |---|---|
 | Couleurs, rayons, polices, fonds de section | `src/app/globals.css` (variables `--brand-*` et `--dy-*`) |
-| Bandeau promo, carrousels, Mail Club, fonds des sections | `src/data/home.ts` ; bandeau, carrousels et bloc Mail Club aussi dans Admin → Accueil |
+| Bandeau promo, carrousels, Mail Club, fonds des sections | `src/data/home.ts` ; bandeau, carrousels et bloc Mail Club (textes et photo) aussi dans Admin → Accueil |
 | Catégories (ajouter, masquer, réordonner) | `src/data/categories.ts` (`visible`, `order`) |
 | Produits (démo, prix fictifs) | `src/data/products.ts` |
 | Collections | `src/data/collections.ts` |

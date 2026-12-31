@@ -1,5 +1,6 @@
 import Image from "next/image";
 import { Mail } from "lucide-react";
+import { isUploadedPhotoUrl } from "@/lib/catalog/draft-photo-url";
 import type { MailClubConfig } from "@/lib/types";
 import { Section } from "@/components/ui/Section";
 import { ButtonLink } from "@/components/ui/ButtonLink";
@@ -18,6 +19,7 @@ export function MailClub({ config }: { config: MailClubConfig }) {
               alt={config.image.alt}
               fill
               sizes="(max-width: 768px) 100vw, 560px"
+              unoptimized={isUploadedPhotoUrl(config.image.src)}
               className="object-cover"
             />
           ) : (

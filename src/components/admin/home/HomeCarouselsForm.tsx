@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useMemo, useRef, useState, type FormEvent } from "react";
-import { ArrowDown, ArrowUp, ImageIcon, Plus, RotateCcw, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, ImageIcon, Mail, Plus, RotateCcw, Trash2 } from "lucide-react";
 import { resetHomeAction, saveHomeAction } from "@/app/admin/accueil/actions";
 import type { FormState } from "@/app/mon-compte/actions";
 import { Card, FormMessage, primaryButton, secondaryButton } from "@/components/account/ui";
@@ -76,7 +76,7 @@ export function HomeCarouselsForm({
   const [slides, setSlides] = useState(() => toInput(initial));
   const [banner, setBanner] = useState(() => initialBanner);
   const [mailClub, setMailClub] = useState(() => initialMailClub);
-  const [picking, setPicking] = useState<{ key: CarouselKey; id: string } | null>(null);
+  const [picking, setPicking] = useState<{ kind: "slide"; key: CarouselKey; id: string } | { kind: "mail" } | null>(null);
   const [seenReset, setSeenReset] = useState(resetState);
   if (resetState !== seenReset) {
     // After « Revenir au contenu d'origine », show the home of the code (the page re-rendered with it).
@@ -134,6 +134,19 @@ export function HomeCarouselsForm({
   };
   const pick = (choice: ImageChoice) => {
     if (!picking) return;
+    if (picking.kind === "mail") {
+      setMailClub((club) => ({
+        ...club,
+        image: {
+          src: choice.src,
+          alt: club.image?.alt.trim() ? club.image.alt : choice.alt || club.title,
+          width: choice.width,
+          height: choice.height,
+        },
+      }));
+      setPicking(null);
+      return;
+    }
     const current = slides[picking.key].find((s) => s.id === picking.id);
     update(picking.key, picking.id, { imageSrc: choice.src, ...(current && !current.alt.trim() && choice.alt ? { alt: choice.alt } : {}) });
     setPicking(null);
@@ -228,7 +241,7 @@ export function HomeCarouselsForm({
                     <div>
                       <button
                         type="button"
-                        onClick={() => setPicking({ key, id: s.id })}
+                        onClick={() => setPicking({ kind: "slide", key, id: s.id })}
                         aria-label={image ? "Changer la photo" : "Choisir une photo"}
                         aria-describedby={errors[`${s.id}.image`] ? `${s.id}.image-error` : undefined}
                         className={`relative flex aspect-square w-full items-center justify-center overflow-hidden rounded-xl bg-surface-muted ring-2 transition hover:ring-ink ${errors[`${s.id}.image`] ? "ring-pink-strong" : "ring-secondary/30"}`}
@@ -243,7 +256,7 @@ export function HomeCarouselsForm({
                         )}
                       </button>
                       {image && (
-                        <button type="button" onClick={() => setPicking({ key, id: s.id })} className="mt-2 text-sm font-semibold text-ink underline underline-offset-4">
+                        <button type="button" onClick={() => setPicking({ kind: "slide", key, id: s.id })} className="mt-2 text-sm font-semibold text-ink underline underline-offset-4">
                           Changer la photo
                         </button>
                       )}
@@ -314,7 +327,8 @@ export function HomeCarouselsForm({
     );
   };
 
-  const picked = picking ? slides[picking.key].find((s) => s.id === picking.id) : undefined;
+  const picked = picking?.kind === "slide" ? slides[picking.key].find((s) => s.id === picking.id) : undefined;
+  const pickedSrc = picking?.kind === "mail" ? (mailClub.image?.src ?? "") : (picked?.imageSrc ?? "");
 
   return (
     <div className="space-y-6">
@@ -400,8 +414,44 @@ export function HomeCarouselsForm({
         {carousel("hero")}
         {carousel("selection")}
         <Card title="Mail Club">
-          <p className="text-ink-muted">Le bloc Mail Club de la page d&apos;accueil. L&apos;offre change chaque mois : mettez à jour le badge, le titre, le texte et le bouton.</p>
-          <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          <p className="text-ink-muted">Le bloc Mail Club de la page d&apos;accueil. L&apos;offre change chaque mois : mettez à jour l&apos;image, le badge, le titre, le texte et le bouton. Sans photo choisie, l&apos;illustration rose (l&apos;enveloppe) reste affichée.</p>
+          <div className="mt-4 grid gap-4 sm:grid-cols-[12rem_1fr]">
+            <div>
+              <button
+                type="button"
+                onClick={() => setPicking({ kind: "mail" })}
+                aria-label={mailClub.image ? "Changer la photo du Mail Club" : "Choisir une photo du Mail Club"}
+                aria-describedby={errors["mailClub.image"] ? "mailClub.image-error" : undefined}
+                className={`relative flex aspect-[4/3] w-full items-center justify-center overflow-hidden rounded-xl bg-surface-muted ring-2 transition hover:ring-ink ${errors["mailClub.image"] ? "ring-pink-strong" : "ring-secondary/30"}`}
+              >
+                {mailClub.image && images.get(mailClub.image.src) ? (
+                  <Thumb choice={images.get(mailClub.image.src) as ImageChoice} sizes="192px" />
+                ) : mailClub.image ? (
+                  <span className="flex flex-col items-center gap-1 px-2 text-center text-sm font-semibold text-ink-muted">
+                    <ImageIcon aria-hidden className="size-6" />
+                    Photo introuvable
+                  </span>
+                ) : (
+                  <span className="section-bg-grid absolute inset-0 flex items-center justify-center" aria-hidden>
+                    <span className="flex size-14 items-center justify-center rounded-full bg-white shadow-lg">
+                      <Mail className="size-7 text-pink-strong" strokeWidth={1.75} />
+                    </span>
+                  </span>
+                )}
+              </button>
+              <div className="mt-2 flex flex-col items-start gap-1">
+                <button type="button" onClick={() => setPicking({ kind: "mail" })} className="text-sm font-semibold text-ink underline underline-offset-4">
+                  {mailClub.image ? "Changer la photo" : "Choisir une photo"}
+                </button>
+                {mailClub.image && (
+                  <button type="button" onClick={() => setMailClub((club) => ({ ...club, image: undefined }))} className="text-sm font-semibold text-ink underline underline-offset-4">
+                    Revenir à l&apos;illustration d&apos;origine
+                  </button>
+                )}
+              </div>
+              {fieldError("mailClub.image")}
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
             <label className={labelClass}>
               Badge <span className="font-normal text-ink-muted">(facultatif)</span>
               <input
@@ -467,6 +517,22 @@ export function HomeCarouselsForm({
               />
               {fieldError("mailClub.ctaHref")}
             </label>
+            {mailClub.image && (
+              <label className={`${labelClass} sm:col-span-2`}>
+                Description de la photo <span className="font-normal text-ink-muted">(lue par les lecteurs d&apos;écran)</span>
+                <input
+                  id="mailClub.imageAlt"
+                  value={mailClub.image.alt}
+                  onChange={(e) => setMailClub((club) => (club.image ? { ...club, image: { ...club.image, alt: e.target.value } } : club))}
+                  maxLength={HOME_CONTENT_LIMITS.alt}
+                  autoComplete="off"
+                  {...invalid("mailClub.imageAlt")}
+                  className={`${inputClass} px-3 text-sm`}
+                />
+                {fieldError("mailClub.imageAlt")}
+              </label>
+            )}
+            </div>
           </div>
         </Card>
         <button type="submit" disabled={pending || resetting} className={primaryButton}>
@@ -486,7 +552,7 @@ export function HomeCarouselsForm({
         </form>
       )}
 
-      <ImagePicker open={!!picking} images={options.images} selected={picked?.imageSrc ?? ""} onPick={pick} onClose={() => setPicking(null)} />
+      <ImagePicker open={!!picking} images={options.images} selected={pickedSrc} onPick={pick} onClose={() => setPicking(null)} />
       {dialog}
     </div>
   );

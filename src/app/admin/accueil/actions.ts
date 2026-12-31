@@ -47,8 +47,9 @@ export async function saveHomeAction(_prev: FormState, form: FormData): Promise<
     return { status: "error", message: "Le formulaire est illisible : rechargez la page. Rien n'a été enregistré." };
   }
   try {
-    const parsed = validateHomeInput(raw, allowedFrom(await homeAdminOptions()));
-    const content = validateHomeContent(raw);
+    const allowed = allowedFrom(await homeAdminOptions());
+    const parsed = validateHomeInput(raw, allowed);
+    const content = validateHomeContent(raw, allowed.images);
     if (!parsed.ok || !content.ok) {
       return { status: "error", message: "Vérifiez les champs signalés. Rien n'a été enregistré.", errors: { ...(parsed.ok ? {} : parsed.errors), ...(content.ok ? {} : content.errors) } };
     }
