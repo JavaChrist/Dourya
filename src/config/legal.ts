@@ -1,7 +1,8 @@
 /**
  * Seller identity shown on the legal pages (mentions légales, confidentialité,
- * contact, livraison). Values validated by DOURYA on 3 December 2026.
- * The SIREN is pending: while it is empty, "Prêt à ouvrir" blocks the opening.
+ * contact, livraison, CGV) and in the footer. Values validated by DOURYA on
+ * 3 December 2026; SIREN added on 31 December 2026.
+ * While the SIREN is empty, "Prêt à ouvrir" blocks the opening.
  */
 export const legalIdentity = {
   tradeName: "DOURYA",
@@ -17,11 +18,11 @@ export const legalIdentity = {
   phoneHours: "du lundi au vendredi, de 10 h à 17 h",
   responseDelay: "sous 2 jours ouvrés",
   /** 9 digits, no spaces. Empty until the registration is received. */
-  siren: "",
+  siren: "132794132",
   vatMention: "TVA non applicable, art. 293 B du CGI",
   publicationDirector: "Lizzie Grohens",
   /** Version date of the confidentiality, legal notice and delivery pages. */
-  version: "3 décembre 2026",
+  version: "31 décembre 2026",
 } as const;
 
 /** "123 456 789", or null while the SIREN is not known. */

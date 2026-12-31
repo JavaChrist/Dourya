@@ -36,7 +36,7 @@ async function AdminContent() {
 
       <div className="mt-8 space-y-6">
         <Card title="Accueil">
-          <p className="text-ink-muted">Les deux carrousels de la page d&apos;accueil : « À la une » (vers les rubriques) et « Sélection » (vers les produits), avec leurs photos et leur ordre.</p>
+          <p className="text-ink-muted">Le bandeau jaune, les deux carrousels (« À la une » et « Sélection ») et le bloc Mail Club de la page d&apos;accueil.</p>
           <Link href="/admin/accueil" className={`${secondaryButton} mt-4`}>
             Composer l&apos;accueil
           </Link>

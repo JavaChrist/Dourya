@@ -83,6 +83,20 @@ describe("homeContent with the carousels of Admin → Accueil", () => {
   it("keeps home.ts when nothing is stored", () => {
     expect(homeContent(false, live, null).heroCarousel.slides.map((s) => s.id)).toEqual(["hero-prints"]);
   });
+
+  it("replaces the banner messages and the Mail Club copy when they are stored", () => {
+    const home = homeContent(false, live, {
+      banner: [
+        { id: "m9", text: "Nouveau message", href: "/boutique", active: true },
+        { id: "m8", text: "Caché", href: "", active: false },
+      ],
+      mailClub: { eyebrow: "OFFRE", title: "Club de janvier", description: "Nouveau pack.", ctaLabel: "Voir l'offre", ctaHref: "/infos/mail-club" },
+    });
+    expect(home.promoBanner.messages.map((m) => m.text)).toEqual(["Nouveau message"]);
+    expect(home.promoBanner.messages[0].link?.href).toBe("/boutique");
+    expect(home.mailClub).toMatchObject({ eyebrow: "OFFRE", title: "Club de janvier", description: "Nouveau pack.", cta: { href: "/infos/mail-club", label: "Voir l'offre" } });
+    expect(home.heroCarousel.slides.map((s) => s.id)).toEqual(["hero-prints"]);
+  });
 });
 
 describe("imageIsLive", () => {

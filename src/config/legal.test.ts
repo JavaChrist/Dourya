@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formattedSiren } from "./legal";
+import { formattedSiren, legalIdentity } from "./legal";
 
 describe("formattedSiren", () => {
   it("groups a 9-digit SIREN by three", () => {
@@ -11,5 +11,10 @@ describe("formattedSiren", () => {
     expect(formattedSiren("")).toBeNull();
     expect(formattedSiren("12345678")).toBeNull();
     expect(formattedSiren("12345678A")).toBeNull();
+  });
+
+  it("shows the registered SIREN as 132 794 132", () => {
+    expect(legalIdentity.siren).toBe("132794132");
+    expect(formattedSiren()).toBe("132 794 132");
   });
 });

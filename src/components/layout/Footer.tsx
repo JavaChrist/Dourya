@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Link2, Mail } from "lucide-react";
+import { formattedSiren } from "@/config/legal";
 import { copyrightHolder, footerLegal, site, siteCredit, socialLinks } from "@/config/site";
 import type { NavItem, SectionBackground } from "@/lib/types";
 import { Logo } from "@/components/ui/Logo";
@@ -14,6 +15,7 @@ const linkClass = "rounded-sm text-ink hover:text-pink-strong hover:underline un
 export function Footer({ background, nav }: { background: SectionBackground; nav: NavItem[] }) {
   const bg = backgroundProps(background);
   const year = 2026;
+  const siren = formattedSiren();
   return (
     <footer className="mt-auto">
       <div className={`${bg.className} py-10`} style={bg.style}>
@@ -81,6 +83,7 @@ export function Footer({ background, nav }: { background: SectionBackground; nav
         </div>
         <div className="border-t border-secondary/40 px-4 py-4 text-center text-sm text-ink-muted">
           <p>© {year} {copyrightHolder}. Tous droits réservés.</p>
+          {siren && <p className="mt-1">SIREN {siren}</p>}
           <p className="mt-1 text-xs">
             <a
               href={siteCredit.href}

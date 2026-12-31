@@ -2,6 +2,7 @@ import { mailClubConfig } from "@/config/commerce";
 import { withoutDemo } from "@/lib/catalog/demo";
 import { isDraftPhotoUrl, isPublicPhotoUrl } from "@/lib/catalog/draft-photo-url";
 import { formatPrice } from "@/lib/format";
+import { toPromoMessages, type HomeBannerMessage, type HomeMailClub } from "@/lib/home/content";
 import type {
   AutoCarouselConfig,
   MailClubConfig,
@@ -13,9 +14,10 @@ import type {
 
 /**
  * Home page content. Every text, link, speed and background below is meant to
- * be edited here, never in components. The slides of the two carousels can be
- * composed in Admin → Accueil (Firestore settings/home, lib/home): when
- * something is stored there it replaces the slides below.
+ * be edited here, never in components. The slides of the two carousels, the
+ * yellow banner messages and the Mail Club block can be composed in
+ * Admin → Accueil (Firestore settings/home, lib/home): when something is
+ * stored there it replaces the matching content below.
  * Texts marked isDemo are placeholders to replace with real content: they are
  * removed on dourya.fr (homeContent below, lib/catalog/demo.ts).
  */
@@ -138,23 +140,57 @@ export function imageIsLive(src: string | undefined, live: LiveSlugs): boolean {
   return true;
 }
 
-/** Slides composed in the admin (lib/home toSlides), replacing the ones above. */
+/** Content composed in the admin (lib/home), replacing the matching fields above. */
 export type StoredSlides = { hero: Slide[]; selection: Slide[] };
+export type StoredHomeContent = {
+  hero?: Slide[];
+  selection?: Slide[];
+  banner?: HomeBannerMessage[] | null;
+  mailClub?: HomeMailClub | null;
+};
 
 /**
  * Home content for this deployment: without the demo slides, messages and
  * Mail Club text when the demo is hidden (dourya.fr), and without the slides
  * that would link to a hidden category or product or show a photo not served.
- * `stored` (Admin → Accueil) replaces the slides of the code. A section left
- * with nothing renders nothing.
+ * `stored` (Admin → Accueil) replaces the slides, banner messages and Mail
+ * Club copy of the code. A section left with nothing renders nothing.
  */
-export function homeContent(demoShown: boolean, live: LiveSlugs, stored?: StoredSlides | null) {
+export function homeContent(demoShown: boolean, live: LiveSlugs, stored?: StoredSlides | StoredHomeContent | null) {
   const slides = <T extends { isDemo?: boolean; link?: { href: string }; image?: { src: string } }>(list: readonly T[]) =>
     withoutDemo(list, demoShown).filter((s) => linksToLivePage(s.link?.href, live) && imageIsLive(s.image?.src, live));
+  const storedBanner = stored && "banner" in stored ? stored.banner : undefined;
+  const storedMailClub = stored && "mailClub" in stored ? stored.mailClub : undefined;
+  const banner = storedBanner ? { ...promoBanner, messages: toPromoMessages(storedBanner) } : promoBanner;
+  const club = storedMailClub
+    ? {
+        ...mailClub,
+        eyebrow: storedMailClub.eyebrow || undefined,
+        title: storedMailClub.title,
+        description: storedMailClub.description,
+        cta: { href: storedMailClub.ctaHref, label: storedMailClub.ctaLabel },
+        isDemo: false,
+      }
+    : mailClub;
   return {
-    promoBanner: { ...promoBanner, messages: withoutDemo(promoBanner.messages, demoShown) },
-    heroCarousel: { ...heroCarousel, slides: slides(stored ? stored.hero : heroCarousel.slides) },
-    manualCarousel: { ...manualCarousel, slides: slides(stored ? stored.selection : manualCarousel.slides) },
-    mailClub: { ...mailClub, enabled: mailClub.enabled && (demoShown || !mailClub.isDemo) },
+    promoBanner: { ...banner, messages: withoutDemo(banner.messages, demoShown) },
+    heroCarousel: { ...heroCarousel, slides: slides(stored?.hero ?? heroCarousel.slides) },
+    manualCarousel: { ...manualCarousel, slides: slides(stored?.selection ?? manualCarousel.slides) },
+    mailClub: { ...club, enabled: club.enabled && (demoShown || !club.isDemo) },
+  };
+}
+
+/** Banner and Mail Club of src/data/home.ts, without demo messages: the starting point of the admin. */
+export function codeBanner(): HomeBannerMessage[] {
+  return promoBanner.messages.filter((m) => !m.isDemo).map((m) => ({ id: m.id, text: m.text, href: m.link?.href ?? "", active: true }));
+}
+
+export function codeMailClub(): HomeMailClub {
+  return {
+    eyebrow: mailClub.eyebrow ?? "",
+    title: mailClub.title,
+    description: mailClub.description,
+    ctaLabel: mailClub.cta.label,
+    ctaHref: mailClub.cta.href,
   };
 }
