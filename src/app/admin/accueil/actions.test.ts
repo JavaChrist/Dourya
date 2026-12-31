@@ -76,6 +76,12 @@ describe("Admin → Accueil actions", () => {
       },
       "u-admin",
     );
+    const withPhoto = await saveHomeAction(idle, payload([slide], { mailClub: { ...mailClub, image: { src: IMG, alt: "Print Gros Dodo", width: 1, height: 1 } } }));
+    expect(withPhoto.status).toBe("ok");
+    expect(repo.saveHomeSettings).toHaveBeenLastCalledWith(
+      expect.objectContaining({ mailClub: { ...mailClub, image: { src: IMG, alt: "Print Gros Dodo", width: 780, height: 780 } } }),
+      "u-admin",
+    );
     expect(cache.updateTag).toHaveBeenCalledWith("home");
   });
 
@@ -86,6 +92,8 @@ describe("Admin → Accueil actions", () => {
     expect(bad).toMatchObject({ status: "error", errors: { "s1.href": "Cette rubrique n'existe pas." } });
     const badClub = await saveHomeAction(idle, payload([slide], { mailClub: { ...mailClub, ctaHref: "https://example.com" } }));
     expect(badClub).toMatchObject({ status: "error", errors: { "mailClub.ctaHref": expect.any(String) } });
+    const badPhoto = await saveHomeAction(idle, payload([slide], { mailClub: { ...mailClub, image: { src: "/images/products/inconnue.webp", alt: "Photo", width: 10, height: 10 } } }));
+    expect(badPhoto).toMatchObject({ status: "error", errors: { "mailClub.image": expect.any(String) } });
     const form = new FormData();
     form.set("payload", "{pas du json");
     expect((await saveHomeAction(idle, form)).status).toBe("error");

@@ -1,6 +1,14 @@
+import { isPublicPhotoUrl } from "@/lib/catalog/draft-photo-url";
 import type { PromoMessage } from "@/lib/types";
 
 const MESSAGE_ID_PATTERN = /^[a-z0-9][a-z0-9-]{0,39}$/;
+
+/** Same photos the home carousels accept: shop files, or a catalogue upload's public route. */
+const isMailClubImageSrc = (src: string): boolean =>
+  !src.includes("..") &&
+  (/^\/images\/products\/[a-z0-9/_.-]+\.(webp|jpg|jpeg|png)$/.test(src) || (isPublicPhotoUrl(src) && /^\/catalogue\/photos\/[a-z0-9-]+\/[a-z0-9]+\.(webp|jpg)$/.test(src)));
+
+const dim = (v: unknown): number | undefined => (Number.isInteger(v) && (v as number) > 0 && (v as number) <= 10_000 ? (v as number) : undefined);
 
 /**
  * Promo banner and Mail Club block of the home, composed in Admin → Accueil
@@ -20,12 +28,16 @@ export type HomeBannerMessage = {
   active: boolean;
 };
 
+export type HomeMailClubImage = { src: string; alt: string; width: number; height: number };
+
 export type HomeMailClub = {
   eyebrow: string;
   title: string;
   description: string;
   ctaLabel: string;
   ctaHref: string;
+  /** Absent: the home keeps the pink envelope illustration. */
+  image?: HomeMailClubImage;
 };
 
 export type HomeBannerInput = HomeBannerMessage;
@@ -39,6 +51,7 @@ export const HOME_CONTENT_LIMITS = {
   title: 80,
   description: 400,
   ctaLabel: 40,
+  alt: 200,
 } as const;
 
 /** Site path only: starts with `/`, not `//`, no whitespace or backslash. */
@@ -72,6 +85,18 @@ export function parseStoredBanner(data: unknown): HomeBannerMessage[] | null {
     .filter((m): m is HomeBannerMessage => !!m);
 }
 
+/** Stored Mail Club photo, or undefined when missing or unusable (the pink illustration then stays). */
+function parseMailClubImage(raw: unknown): HomeMailClubImage | undefined {
+  if (!raw || typeof raw !== "object") return undefined;
+  const r = raw as Record<string, unknown>;
+  const src = typeof r.src === "string" ? r.src.trim() : "";
+  const alt = typeof r.alt === "string" ? r.alt.trim() : "";
+  const width = dim(r.width);
+  const height = dim(r.height);
+  if (!src || !isMailClubImageSrc(src) || !alt || alt.length > HOME_CONTENT_LIMITS.alt || !width || !height) return undefined;
+  return { src, alt, width, height };
+}
+
 /** Mail Club copy of the stored document, or null when the field is missing or unusable. */
 export function parseStoredMailClub(data: unknown): HomeMailClub | null {
   if (!data || typeof data !== "object") return null;
@@ -88,15 +113,19 @@ export function parseStoredMailClub(data: unknown): HomeMailClub | null {
   if (!ctaLabel || ctaLabel.length > HOME_CONTENT_LIMITS.ctaLabel) return null;
   if (!isInternalHref(ctaHref)) return null;
   if (eyebrow.length > HOME_CONTENT_LIMITS.eyebrow) return null;
-  return { eyebrow, title, description, ctaLabel, ctaHref };
+  const image = parseMailClubImage(r.image);
+  return { eyebrow, title, description, ctaLabel, ctaHref, ...(image ? { image } : {}) };
 }
 
 export type HomeContentValidation =
   | { ok: true; banner: HomeBannerMessage[]; mailClub: HomeMailClub }
   | { ok: false; errors: Record<string, string> };
 
-/** Admin form → stored banner and Mail Club. Errors keyed `banner`, `<id>.text`, `mailClub.title`, … */
-export function validateHomeContent(raw: unknown): HomeContentValidation {
+/**
+ * Admin form → stored banner and Mail Club. Errors keyed `banner`, `<id>.text`, `mailClub.title`, …
+ * `images` is the catalogue photo map: a Mail Club photo must be one of those, with the stored size.
+ */
+export function validateHomeContent(raw: unknown, images: ReadonlyMap<string, { width: number; height: number }> = new Map()): HomeContentValidation {
   const errors: Record<string, string> = {};
   const input = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
   const banner: HomeBannerMessage[] = [];
@@ -148,7 +177,19 @@ export function validateHomeContent(raw: unknown): HomeContentValidation {
   if (!ctaHref) errors["mailClub.ctaHref"] = "Le lien du bouton est obligatoire.";
   else if (!isInternalHref(ctaHref)) errors["mailClub.ctaHref"] = "Indiquez un chemin du site, par exemple /infos/mail-club.";
 
-  return Object.keys(errors).length ? { ok: false, errors } : { ok: true, banner, mailClub: { eyebrow, title, description, ctaLabel, ctaHref } };
+  const imageRaw = club.image && typeof club.image === "object" ? (club.image as Record<string, unknown>) : null;
+  const imageSrc = imageRaw ? text(imageRaw.src) : "";
+  const imageAlt = imageRaw ? text(imageRaw.alt) : "";
+  let image: HomeMailClubImage | undefined;
+  if (imageSrc) {
+    const size = images.get(imageSrc);
+    if (!size || !isMailClubImageSrc(imageSrc)) errors["mailClub.image"] = "Cette photo n'existe plus : choisissez-en une autre.";
+    if (!imageAlt) errors["mailClub.imageAlt"] = "Décrivez la photo (lu par les lecteurs d'écran).";
+    else if (imageAlt.length > HOME_CONTENT_LIMITS.alt) errors["mailClub.imageAlt"] = `${HOME_CONTENT_LIMITS.alt} caractères au maximum.`;
+    if (!errors["mailClub.image"] && !errors["mailClub.imageAlt"] && size) image = { src: imageSrc, alt: imageAlt, width: size.width, height: size.height };
+  }
+
+  return Object.keys(errors).length ? { ok: false, errors } : { ok: true, banner, mailClub: { eyebrow, title, description, ctaLabel, ctaHref, ...(image ? { image } : {}) } };
 }
 
 /** Active messages, in order, in the shape of the home banner. */

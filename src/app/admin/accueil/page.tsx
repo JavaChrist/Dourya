@@ -35,7 +35,7 @@ async function HomeContent() {
       <div className="mt-8 space-y-6">
         <Card title="Comment ça marche">
           <p className="text-ink-muted">
-            Composez la page d&apos;accueil : les messages du bandeau jaune, les deux carrousels (« À la une » vers les rubriques, « Sélection » vers les produits) et le bloc Mail Club.
+            Composez la page d&apos;accueil : les messages du bandeau jaune, les deux carrousels (« À la une » vers les rubriques, « Sélection » vers les produits) et le bloc Mail Club (textes et photo).
             Une diapo n&apos;apparaît que si elle est active et que sa rubrique ou son produit est visible dans la boutique (une photo ajoutée au catalogue n&apos;apparaît que tant que son produit est en vente).
           </p>
           <p className="mt-2 text-sm text-ink-muted">

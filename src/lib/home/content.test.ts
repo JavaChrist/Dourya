@@ -73,6 +73,21 @@ describe("validateHomeContent", () => {
   it("accepts an empty banner (the yellow strip is then hidden)", () => {
     expect(validateHomeContent({ banner: [], mailClub: club() })).toMatchObject({ ok: true, banner: [] });
   });
+
+  it("keeps a catalogue photo and drops an unknown or undescribed one", () => {
+    const images = new Map([["/images/products/prints/print-gros-dodo/01.webp", { width: 780, height: 780 }]]);
+    const ok = validateHomeContent(
+      { banner: [message()], mailClub: { ...club(), image: { src: "/images/products/prints/print-gros-dodo/01.webp", alt: "Print Gros Dodo", width: 1, height: 1 } } },
+      images,
+    );
+    expect(ok).toMatchObject({ ok: true, mailClub: { image: { src: "/images/products/prints/print-gros-dodo/01.webp", alt: "Print Gros Dodo", width: 780, height: 780 } } });
+    expect(validateHomeContent({ banner: [message()], mailClub: club() }, images)).toMatchObject({ ok: true, mailClub: club() });
+    const bad = validateHomeContent({ banner: [message()], mailClub: { ...club(), image: { src: "https://example.com/x.webp", alt: "", width: 10, height: 10 } } }, images);
+    expect(bad.ok).toBe(false);
+    if (bad.ok) return;
+    expect(bad.errors["mailClub.image"]).toMatch(/n'existe plus/);
+    expect(bad.errors["mailClub.imageAlt"]).toMatch(/Décrivez/);
+  });
 });
 
 describe("parseStoredBanner and parseStoredMailClub", () => {
@@ -83,6 +98,12 @@ describe("parseStoredBanner and parseStoredMailClub", () => {
       }),
     ).toEqual([message()]);
     expect(parseStoredMailClub({ mailClub: club() })).toEqual(club());
+    expect(
+      parseStoredMailClub({
+        mailClub: { ...club(), image: { src: "/images/products/prints/print-gros-dodo/01.webp", alt: "Print", width: 780, height: 780 } },
+      }),
+    ).toEqual({ ...club(), image: { src: "/images/products/prints/print-gros-dodo/01.webp", alt: "Print", width: 780, height: 780 } });
+    expect(parseStoredMailClub({ mailClub: { ...club(), image: { src: "https://example.com/x.webp", alt: "x", width: 10, height: 10 } } })).toEqual(club());
   });
 
   it("returns null when the field is missing so home.ts is kept", () => {

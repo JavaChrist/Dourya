@@ -95,7 +95,18 @@ describe("homeContent with the carousels of Admin → Accueil", () => {
     expect(home.promoBanner.messages.map((m) => m.text)).toEqual(["Nouveau message"]);
     expect(home.promoBanner.messages[0].link?.href).toBe("/boutique");
     expect(home.mailClub).toMatchObject({ eyebrow: "OFFRE", title: "Club de janvier", description: "Nouveau pack.", cta: { href: "/infos/mail-club", label: "Voir l'offre" } });
+    expect(home.mailClub.image).toBeUndefined();
     expect(home.heroCarousel.slides.map((s) => s.id)).toEqual(["hero-prints"]);
+  });
+
+  it("shows a stored Mail Club photo when it is live, and the pink illustration otherwise", () => {
+    const photo = { src: "/images/products/prints/print-gros-dodo/01.webp", alt: "Print Gros Dodo", width: 780, height: 780 };
+    const shown = homeContent(false, live, { mailClub: { eyebrow: "OFFRE", title: "Club", description: "Pack.", ctaLabel: "Voir", ctaHref: "/infos/mail-club", image: photo } });
+    expect(shown.mailClub.image).toEqual(photo);
+    const hidden = homeContent(false, live, {
+      mailClub: { eyebrow: "OFFRE", title: "Club", description: "Pack.", ctaLabel: "Voir", ctaHref: "/infos/mail-club", image: { ...photo, src: "/catalogue/photos/p-retire/abcdef1234.webp" } },
+    });
+    expect(hidden.mailClub.image).toBeUndefined();
   });
 });
 
