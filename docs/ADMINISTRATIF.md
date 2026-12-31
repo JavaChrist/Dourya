@@ -11,14 +11,14 @@
 | Nom commercial | DOURYA | `legalIdentity.tradeName` |
 | Exploitante | Lizzie Grohens, entrepreneure individuelle (EI) | `legalIdentity.owner`, `status` |
 | Adresse | 5, rue Maurice Fonvieille, 31120 Portet-sur-Garonne, France | `legalIdentity.street`, `city` |
-| SIREN | **en attente d'attribution** (champ vide) | `legalIdentity.siren` |
+| SIREN | **132 794 132** | `legalIdentity.siren` |
 | TVA | TVA non applicable, art. 293 B du CGI | `legalIdentity.vatMention` |
 | Directrice de la publication | Lizzie Grohens | `legalIdentity.publicationDirector` |
-| Version des textes légaux | 3 décembre 2026 | `legalIdentity.version` |
+| Version des textes légaux | 31 décembre 2026 | `legalIdentity.version` |
 | Copyright du pied de page | © DOURYA | `copyrightHolder` dans `src/config/site.ts` |
 | Crédit du site | « Site réalisé par JavaChrist », lien vers javachrist.fr | `siteCredit` dans `src/config/site.ts` |
 
-Tant que le SIREN est vide, la page Mentions légales affiche « en cours d'attribution » et le contrôle `siren` de « Prêt à ouvrir » reste rouge. Quand il est attribué : le saisir (9 chiffres) dans `src/config/legal.ts`, mettre à jour `version`, ouvrir une PR.
+Le SIREN est saisi dans `src/config/legal.ts` (9 chiffres). Les pages légales et le pied de page l’affichent groupé par trois (`formattedSiren`). Tant qu’il est vide, Mentions légales affiche « en cours d'attribution » et le contrôle `siren` de « Prêt à ouvrir » reste rouge.
 
 ## Contact client
 
@@ -60,7 +60,7 @@ Vérification, en lecture seule : `npx firebase firestore:indexes --project dour
 
 ## Démarches ouvertes
 
-- [ ] SIREN attribué et saisi dans `src/config/legal.ts`.
+- [x] SIREN attribué et saisi dans `src/config/legal.ts` (132 794 132).
 - [x] Politiques TTL `emailLog` et `rateLimits` actives (3 décembre 2026).
 - [ ] Catégorie « Test » masquée de la boutique avant l'ouverture.
 - [x] Autorisation de Christian pour fusionner la PR #6 et déployer en production (3 décembre 2026), SIREN communiqué plus tard.

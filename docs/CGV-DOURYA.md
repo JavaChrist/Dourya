@@ -2,7 +2,7 @@
 
 ## 1. Vendeur
 
-DOURYA est le nom commercial de Lizzie Grohens, entrepreneure individuelle, domiciliée au 5, rue Maurice Fonvieille, 31120 Portet-sur-Garonne, France. Le contact pour les commandes, les réclamations et les garanties est **contact@dourya.fr**.
+DOURYA est le nom commercial de Lizzie Grohens, entrepreneure individuelle, domiciliée au 5, rue Maurice Fonvieille, 31120 Portet-sur-Garonne, France. SIREN : **132 794 132**. Le contact pour les commandes, les réclamations et les garanties est **contact@dourya.fr**.
 
 ## 2. Champ d’application
 

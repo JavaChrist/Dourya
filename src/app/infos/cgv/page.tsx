@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { formattedSiren } from "@/config/legal";
 import { ButtonLink } from "@/components/ui/ButtonLink";
 
 /**
@@ -12,7 +13,7 @@ export const metadata: Metadata = {
   alternates: { canonical: "/infos/cgv" },
 };
 
-const VERSION = "3 décembre 2026";
+const VERSION = "31 décembre 2026";
 const CONTACT = "contact@dourya.fr";
 const ADDRESS = "5, rue Maurice Fonvieille, 31120 Portet-sur-Garonne, France";
 
@@ -61,8 +62,9 @@ export default function CgvPage() {
       <div className="mt-6 space-y-4 leading-relaxed text-ink">
         <H2 id="vendeur">1. Vendeur</H2>
         <p>
-          DOURYA est le nom commercial de Lizzie Grohens, entrepreneure individuelle, domiciliée au {ADDRESS}. Le
-          contact pour les commandes, les réclamations et les garanties est <Mail />.
+          DOURYA est le nom commercial de Lizzie Grohens, entrepreneure individuelle, domiciliée au {ADDRESS}. SIREN :{" "}
+          {formattedSiren() ?? "en cours d’attribution"}. Le contact pour les commandes, les réclamations et les
+          garanties est <Mail />.
         </p>
 
         <H2 id="champ">2. Champ d’application</H2>

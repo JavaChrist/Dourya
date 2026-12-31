@@ -6,14 +6,16 @@ import { resetHomeAction, saveHomeAction } from "@/app/admin/accueil/actions";
 import type { FormState } from "@/app/mon-compte/actions";
 import { Card, FormMessage, primaryButton, secondaryButton } from "@/components/account/ui";
 import { inputClass } from "@/components/auth/FormParts";
-import { labelClass, selectClass } from "@/components/admin/catalog/shared";
+import { labelClass, selectClass, textareaClass } from "@/components/admin/catalog/shared";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { HOME_LIMITS, type CarouselKey, type HomeCarousels, type HomeSlideInput, type ImageChoice } from "@/lib/home/carousels";
+import { HOME_CONTENT_LIMITS, type HomeBannerMessage, type HomeMailClub } from "@/lib/home/content";
 import type { HomeOptions, LinkChoice } from "@/lib/home/admin-options";
 import { ImagePicker, Thumb } from "./ImagePicker";
 
 const idle: FormState = { status: "idle" };
 const newId = () => `s${crypto.randomUUID().replace(/-/g, "").slice(0, 10)}`;
+const newMessageId = () => `m${crypto.randomUUID().replace(/-/g, "").slice(0, 10)}`;
 
 const COPY: Record<CarouselKey, { title: string; intro: string; link: string; prefix: string; empty: string }> = {
   hero: {
@@ -51,7 +53,19 @@ const toInput = (c: HomeCarousels): Record<CarouselKey, HomeSlideInput[]> => {
  * (`payload`) and validated again on the server. Fields are controlled so a
  * refused save keeps what was typed.
  */
-export function HomeCarouselsForm({ initial, options, stored }: { initial: HomeCarousels; options: HomeOptions; stored: boolean }) {
+export function HomeCarouselsForm({
+  initial,
+  initialBanner,
+  initialMailClub,
+  options,
+  stored,
+}: {
+  initial: HomeCarousels;
+  initialBanner: HomeBannerMessage[];
+  initialMailClub: HomeMailClub;
+  options: HomeOptions;
+  stored: boolean;
+}) {
   const [state, action, pending] = useActionState(saveHomeAction, idle);
   const [resetState, resetAction, resetting] = useActionState(resetHomeAction, idle);
   const [ask, dialog] = useConfirm();
@@ -60,12 +74,18 @@ export function HomeCarouselsForm({ initial, options, stored }: { initial: HomeC
   const confirmed = useRef(false);
   const resetConfirmed = useRef(false);
   const [slides, setSlides] = useState(() => toInput(initial));
+  const [banner, setBanner] = useState(() => initialBanner);
+  const [mailClub, setMailClub] = useState(() => initialMailClub);
   const [picking, setPicking] = useState<{ key: CarouselKey; id: string } | null>(null);
   const [seenReset, setSeenReset] = useState(resetState);
   if (resetState !== seenReset) {
-    // After « Revenir au contenu d'origine », show the carousels of the code (the page re-rendered with them).
+    // After « Revenir au contenu d'origine », show the home of the code (the page re-rendered with it).
     setSeenReset(resetState);
-    if (resetState.status === "ok") setSlides(toInput(initial));
+    if (resetState.status === "ok") {
+      setSlides(toInput(initial));
+      setBanner(initialBanner);
+      setMailClub(initialMailClub);
+    }
   }
   const errors = state.status === "error" ? (state.errors ?? {}) : {};
 
@@ -93,6 +113,25 @@ export function HomeCarouselsForm({ initial, options, stored }: { initial: HomeC
     });
     if (ok) setSlides((all) => ({ ...all, [key]: all[key].filter((s) => s.id !== slide.id) }));
   };
+  const updateMessage = (id: string, patch: Partial<HomeBannerMessage>) => setBanner((all) => all.map((m) => (m.id === id ? { ...m, ...patch } : m)));
+  const moveMessage = (index: number, by: -1 | 1) =>
+    setBanner((all) => {
+      const list = [...all];
+      const to = index + by;
+      if (to < 0 || to >= list.length) return all;
+      [list[index], list[to]] = [list[to], list[index]];
+      return list;
+    });
+  const addMessage = () => setBanner((all) => [...all, { id: newMessageId(), text: "", href: "", active: true }]);
+  const removeMessage = async (message: HomeBannerMessage) => {
+    const ok = await ask({
+      title: "Supprimer ce message ?",
+      message: `« ${message.text || "Message sans texte"} » sera retiré du bandeau. Rien n'est enregistré tant que vous ne cliquez pas sur « Enregistrer l'accueil ».`,
+      confirmLabel: "Supprimer",
+      tone: "danger",
+    });
+    if (ok) setBanner((all) => all.filter((m) => m.id !== message.id));
+  };
   const pick = (choice: ImageChoice) => {
     if (!picking) return;
     const current = slides[picking.key].find((s) => s.id === picking.id);
@@ -109,7 +148,7 @@ export function HomeCarouselsForm({ initial, options, stored }: { initial: HomeC
     const count = (key: CarouselKey) => slides[key].filter((s) => s.active).length;
     const ok = await ask({
       title: "Enregistrer l'accueil ?",
-      message: `À la une : ${count("hero")} diapo(s) active(s). Sélection : ${count("selection")} diapo(s) active(s). La page d'accueil est mise à jour tout de suite.`,
+      message: `Bandeau : ${banner.filter((m) => m.active).length} message(s) actif(s). À la une : ${count("hero")} diapo(s) active(s). Sélection : ${count("selection")} diapo(s) active(s). Mail Club : « ${mailClub.title || "sans titre"} ». La page d'accueil est mise à jour tout de suite.`,
       confirmLabel: "Enregistrer",
     });
     if (ok) {
@@ -126,7 +165,7 @@ export function HomeCarouselsForm({ initial, options, stored }: { initial: HomeC
     event.preventDefault();
     const ok = await ask({
       title: "Revenir au contenu d'origine ?",
-      message: "Vos diapos enregistrées sont effacées et l'accueil reprend les carrousels prévus à la création du site. Cette action ne peut pas être annulée.",
+      message: "Le bandeau, les diapos et le Mail Club enregistrés sont effacés et l'accueil reprend le contenu prévu à la création du site. Cette action ne peut pas être annulée.",
       confirmLabel: "Revenir à l'origine",
       tone: "danger",
     });
@@ -282,9 +321,154 @@ export function HomeCarouselsForm({ initial, options, stored }: { initial: HomeC
       <FormMessage state={resetState} />
       <form ref={form} action={action} onSubmit={(e) => void onSubmit(e)} className="space-y-6">
         <FormMessage state={state} />
-        <input type="hidden" name="payload" value={JSON.stringify(slides)} />
+        <input type="hidden" name="payload" value={JSON.stringify({ ...slides, banner, mailClub })} />
+        <Card title="Bandeau jaune">
+          <p className="text-ink-muted">
+            Les messages qui défilent sous l&apos;en-tête. L&apos;ordre ci-dessous est l&apos;ordre d&apos;affichage. Un message inactif est gardé ici mais n&apos;apparaît pas. Un lien est facultatif : un chemin du site, par exemple /categories/stickers.
+          </p>
+          {errors.banner && <p className="mt-2 text-sm text-pink-strong">{errors.banner}</p>}
+          {banner.length === 0 && <p className="mt-4 rounded-2xl bg-surface-muted p-4 text-ink">Aucun message : le bandeau n&apos;apparaît pas.</p>}
+          <ol className="mt-4 space-y-4">
+            {banner.map((m, i) => (
+              <li key={m.id}>
+                <fieldset className={`rounded-2xl border-2 p-4 ${m.active ? "border-secondary/30" : "border-dashed border-secondary/40 bg-surface-muted/50"}`}>
+                  <legend className="px-2 font-semibold text-ink">
+                    Message {i + 1}
+                    {m.text ? ` : ${m.text}` : ""}
+                    {!m.active && <span className="ml-2 rounded-full bg-surface-muted px-2 py-0.5 text-xs font-bold text-ink-muted">inactif</span>}
+                  </legend>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <label className={labelClass}>
+                      Texte
+                      <input
+                        id={`${m.id}.text`}
+                        value={m.text}
+                        onChange={(e) => updateMessage(m.id, { text: e.target.value })}
+                        maxLength={HOME_CONTENT_LIMITS.text}
+                        autoComplete="off"
+                        {...invalid(`${m.id}.text`)}
+                        className={`${inputClass} px-3 text-sm`}
+                      />
+                      {fieldError(`${m.id}.text`)}
+                    </label>
+                    <label className={labelClass}>
+                      Lien <span className="font-normal text-ink-muted">(facultatif)</span>
+                      <input
+                        id={`${m.id}.href`}
+                        value={m.href}
+                        onChange={(e) => updateMessage(m.id, { href: e.target.value })}
+                        maxLength={HOME_CONTENT_LIMITS.href}
+                        autoComplete="off"
+                        placeholder="/categories/stickers"
+                        {...invalid(`${m.id}.href`)}
+                        className={`${inputClass} px-3 text-sm`}
+                      />
+                      {fieldError(`${m.id}.href`)}
+                    </label>
+                  </div>
+                  <div className="mt-4 flex flex-wrap items-center gap-2">
+                    <label className="mr-2 flex min-h-11 items-center gap-2 text-sm text-ink">
+                      <input type="checkbox" checked={m.active} onChange={(e) => updateMessage(m.id, { active: e.target.checked })} className="size-5 accent-pink-strong" />
+                      Message actif
+                    </label>
+                    <button type="button" onClick={() => moveMessage(i, -1)} disabled={i === 0} aria-label={`Monter le message ${i + 1}`} className={secondaryButton}>
+                      <ArrowUp aria-hidden className="size-4" />
+                      Monter
+                    </button>
+                    <button type="button" onClick={() => moveMessage(i, 1)} disabled={i === banner.length - 1} aria-label={`Descendre le message ${i + 1}`} className={secondaryButton}>
+                      <ArrowDown aria-hidden className="size-4" />
+                      Descendre
+                    </button>
+                    <button type="button" onClick={() => void removeMessage(m)} className={`${secondaryButton} sm:ml-auto`}>
+                      <Trash2 aria-hidden className="size-4" />
+                      Supprimer
+                    </button>
+                  </div>
+                </fieldset>
+              </li>
+            ))}
+          </ol>
+          {banner.length < HOME_CONTENT_LIMITS.messages ? (
+            <button type="button" onClick={addMessage} className={`${secondaryButton} mt-4`}>
+              <Plus aria-hidden className="size-4" />
+              Ajouter un message
+            </button>
+          ) : (
+            <p className="mt-4 text-sm text-ink-muted">{HOME_CONTENT_LIMITS.messages} messages au maximum.</p>
+          )}
+        </Card>
         {carousel("hero")}
         {carousel("selection")}
+        <Card title="Mail Club">
+          <p className="text-ink-muted">Le bloc Mail Club de la page d&apos;accueil. L&apos;offre change chaque mois : mettez à jour le badge, le titre, le texte et le bouton.</p>
+          <div className="mt-4 grid gap-3 sm:grid-cols-2">
+            <label className={labelClass}>
+              Badge <span className="font-normal text-ink-muted">(facultatif)</span>
+              <input
+                id="mailClub.eyebrow"
+                value={mailClub.eyebrow}
+                onChange={(e) => setMailClub((c) => ({ ...c, eyebrow: e.target.value }))}
+                maxLength={HOME_CONTENT_LIMITS.eyebrow}
+                autoComplete="off"
+                {...invalid("mailClub.eyebrow")}
+                className={`${inputClass} px-3 text-sm`}
+              />
+              {fieldError("mailClub.eyebrow")}
+            </label>
+            <label className={labelClass}>
+              Titre
+              <input
+                id="mailClub.title"
+                value={mailClub.title}
+                onChange={(e) => setMailClub((c) => ({ ...c, title: e.target.value }))}
+                maxLength={HOME_CONTENT_LIMITS.title}
+                autoComplete="off"
+                {...invalid("mailClub.title")}
+                className={`${inputClass} px-3 text-sm`}
+              />
+              {fieldError("mailClub.title")}
+            </label>
+            <label className={`${labelClass} sm:col-span-2`}>
+              Texte
+              <textarea
+                id="mailClub.description"
+                value={mailClub.description}
+                onChange={(e) => setMailClub((c) => ({ ...c, description: e.target.value }))}
+                maxLength={HOME_CONTENT_LIMITS.description}
+                {...invalid("mailClub.description")}
+                className={`${textareaClass} text-sm`}
+              />
+              {fieldError("mailClub.description")}
+            </label>
+            <label className={labelClass}>
+              Texte du bouton
+              <input
+                id="mailClub.ctaLabel"
+                value={mailClub.ctaLabel}
+                onChange={(e) => setMailClub((c) => ({ ...c, ctaLabel: e.target.value }))}
+                maxLength={HOME_CONTENT_LIMITS.ctaLabel}
+                autoComplete="off"
+                {...invalid("mailClub.ctaLabel")}
+                className={`${inputClass} px-3 text-sm`}
+              />
+              {fieldError("mailClub.ctaLabel")}
+            </label>
+            <label className={labelClass}>
+              Lien du bouton
+              <input
+                id="mailClub.ctaHref"
+                value={mailClub.ctaHref}
+                onChange={(e) => setMailClub((c) => ({ ...c, ctaHref: e.target.value }))}
+                maxLength={HOME_CONTENT_LIMITS.href}
+                autoComplete="off"
+                placeholder="/infos/mail-club"
+                {...invalid("mailClub.ctaHref")}
+                className={`${inputClass} px-3 text-sm`}
+              />
+              {fieldError("mailClub.ctaHref")}
+            </label>
+          </div>
+        </Card>
         <button type="submit" disabled={pending || resetting} className={primaryButton}>
           {pending ? "Enregistrement…" : "Enregistrer l'accueil"}
         </button>
@@ -293,7 +477,7 @@ export function HomeCarouselsForm({ initial, options, stored }: { initial: HomeC
       {stored && (
         <form ref={resetForm} action={resetAction} onSubmit={(e) => void onReset(e)}>
           <Card title="Contenu d'origine">
-            <p className="text-ink-muted">Efface vos diapos et remet les carrousels prévus à la création du site.</p>
+            <p className="text-ink-muted">Efface le bandeau, les diapos et le Mail Club enregistrés, et remet le contenu prévu à la création du site.</p>
             <button type="submit" disabled={pending || resetting} className={`${secondaryButton} mt-4`}>
               <RotateCcw aria-hidden className="size-4" />
               {resetting ? "Retour en cours…" : "Revenir au contenu d'origine"}
